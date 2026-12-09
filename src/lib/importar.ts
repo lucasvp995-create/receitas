@@ -9,6 +9,8 @@ import { CATEGORIAS, PAISES, type Rascunho } from "@/lib/livro";
 // e devolve um rascunho já no formato do livro, em português do Brasil.
 
 const LIMITE_TEXTO = 150_000;
+// Texto da página mandado à IA: o bastante para uma receita, pouco para ler rápido.
+const LIMITE_PAGINA = 40_000;
 const NAVEGADOR = {
   "User-Agent":
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
@@ -50,7 +52,8 @@ function clienteIa() {
       "A leitura por IA ainda não está configurada: falta a chave ANTHROPIC_API_KEY nas variáveis da Vercel.",
     );
   }
-  return new Anthropic();
+  // Responde antes de a Vercel derrubar a função (maxDuration = 300 s em /importar).
+  return new Anthropic({ timeout: 240_000, maxRetries: 1 });
 }
 
 const ReceitaLida = z.object({
@@ -243,10 +246,12 @@ async function lerSite(url: URL) {
   const html = await baixar(url.toString());
   const titulo = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "";
   const estruturada = receitaEstruturada(html);
+  // Com a receita estruturada, um pedaço do texto basta para dicas; sem ela, vai mais texto.
+  const texto = textoDoHtml(html).slice(0, estruturada.length ? 8_000 : LIMITE_PAGINA);
   return [
     `Página: ${titulo}`,
-    estruturada.length ? `Receita estruturada da página (JSON-LD):\n${estruturada.join("\n")}` : "",
-    `Texto da página:\n${textoDoHtml(html)}`,
+    estruturada.length ? `Receita estruturada da página (JSON-LD):\n${estruturada.join("\n").slice(0, 60_000)}` : "",
+    `Texto da página:\n${texto}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -297,7 +302,7 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(ReceitaLida) },
+    output_config: { effort: "low", format: betaZodOutputFormat(ReceitaLida) },
     system: INSTRUCOES,
     messages: [{ role: "user", content: conteudo }],
   });

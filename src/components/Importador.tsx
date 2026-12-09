@@ -51,9 +51,14 @@ export function Importador({ membroId }: { membroId: string }) {
       } else {
         entrada = modo === "link" ? { tipo: "link", url: link } : { tipo: "texto", texto };
       }
-      const resultado = await importarReceita(entrada);
-      if ("erro" in resultado) setErro(resultado.erro);
-      else setRascunho(resultado.rascunho);
+      try {
+        const resultado = await importarReceita(entrada);
+        if ("erro" in resultado) setErro(resultado.erro);
+        else setRascunho(resultado.rascunho);
+      } catch {
+        // O servidor caiu ou estourou o tempo: sem isso a tela ficava "Lendo a receita…" para sempre.
+        setErro("A leitura demorou demais e foi interrompida. Tente de novo, ou cole só o trecho da receita na aba Texto.");
+      }
     });
   }
 
