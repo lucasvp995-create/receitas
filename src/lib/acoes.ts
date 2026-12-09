@@ -1,12 +1,11 @@
 "use server";
 
-import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getMembro } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 import { eIlustracao } from "@/components/Ilustracoes";
-import { ErroImportacao, lerReceita, type Entrada } from "@/lib/importar";
+import { ErroImportacao, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
 import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
 
 export type DadosReceita = {
@@ -128,13 +127,7 @@ export async function importarReceita(entrada: Entrada): Promise<ResultadoImport
   } catch (erro) {
     if (erro instanceof ErroImportacao) return { erro: erro.message };
     console.error("importar receita", erro);
-    if (erro instanceof Anthropic.AuthenticationError) {
-      return { erro: "A leitura por IA ainda não está configurada (falta a chave ANTHROPIC_API_KEY)." };
-    }
-    if (erro instanceof Anthropic.RateLimitError || erro instanceof Anthropic.InternalServerError) {
-      return { erro: "A IA está ocupada agora. Tente de novo em um minuto." };
-    }
-    return { erro: "Algo deu errado ao ler a receita. Tente de novo." };
+    return { erro: mensagemDaIa(erro) };
   }
 }
 

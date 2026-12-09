@@ -17,6 +17,42 @@ const NAVEGADOR = {
 
 export class ErroImportacao extends Error {}
 
+// Traduz as falhas da API da Anthropic numa frase que diz à família o que aconteceu
+// (e a quem configura o app, o que conferir na Vercel ou no Console da Anthropic).
+export function mensagemDaIa(erro: unknown) {
+  if (erro instanceof Anthropic.AuthenticationError) {
+    return "A chave da IA (ANTHROPIC_API_KEY) na Vercel está errada ou foi apagada. Confira a chave e publique de novo.";
+  }
+  if (erro instanceof Anthropic.PermissionDeniedError) {
+    return "A conta da Anthropic não tem permissão para usar a IA. Confira a conta no Console da Anthropic.";
+  }
+  if (erro instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(erro.message)) {
+    return "A conta da Anthropic está sem créditos. Adicione créditos em Billing no Console da Anthropic.";
+  }
+  if (erro instanceof Anthropic.NotFoundError) {
+    return "O modelo de IA usado pelo app não foi encontrado. O app precisa de uma atualização.";
+  }
+  if (erro instanceof Anthropic.RateLimitError || erro instanceof Anthropic.InternalServerError) {
+    return "A IA está ocupada agora. Tente de novo em um minuto.";
+  }
+  if (erro instanceof Anthropic.APIConnectionTimeoutError) {
+    return "A IA demorou demais para responder. Tente de novo, ou cole só o trecho da receita.";
+  }
+  if (erro instanceof Anthropic.APIError && erro.status) {
+    return `A IA recusou o pedido (erro ${erro.status}). Tente de novo; se continuar, avise quem cuida do app.`;
+  }
+  return "Algo deu errado ao ler a receita. Tente de novo.";
+}
+
+function clienteIa() {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    throw new ErroImportacao(
+      "A leitura por IA ainda não está configurada: falta a chave ANTHROPIC_API_KEY nas variáveis da Vercel.",
+    );
+  }
+  return new Anthropic();
+}
+
 const ReceitaLida = z.object({
   encontrou_receita: z.boolean(),
   titulo: z.string(),
@@ -255,7 +291,7 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
     conteudo = [{ type: "text", text: texto }];
   }
 
-  const client = new Anthropic();
+  const client = clienteIa();
   const resposta = await client.beta.messages.parse({
     model: "claude-opus-5-5",
     max_tokens: 16000,
