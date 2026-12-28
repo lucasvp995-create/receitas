@@ -37,6 +37,10 @@ Run `supabase/migrations/0002_familia.sql` in the Supabase SQL Editor after `000
 
 Run `supabase/migrations/0003_compras.sql` in the Supabase SQL Editor (once).
 
+## Recipe credit
+
+Recipes can show who created them ("Receita de Joshua Weissman"), filled in by the import from the video channel or the site's author. Run `supabase/migrations/0004_credito.sql` in the Supabase SQL Editor (once). Until then, everything works and recipes are saved without the name.
+
 ## Setup (one time, about 20 minutes)
 
 ### 1. Supabase

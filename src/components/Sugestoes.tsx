@@ -83,7 +83,7 @@ export function Sugestoes({ membroId }: { membroId: string }) {
         </div>
 
         <fieldset className="mt-5">
-          <legend className="mb-1.5 block text-sm font-semibold">Capítulo</legend>
+          <legend className="mb-1.5 block text-sm font-semibold">Salgado, doce ou bebida?</legend>
           <div className="flex flex-wrap gap-2">
             {(["", ...Object.keys(SECOES)] as (Secao | "")[]).map((opcao) => (
               <button

@@ -1,4 +1,4 @@
-import { bandeira, DIFICULDADES, eSubtitulo, formatarTempo, SECOES, type Receita } from "@/lib/livro";
+import { bandeira, DIFICULDADES, eSubtitulo, formatarTempo, SECOES, siteDaFonte, type Receita } from "@/lib/livro";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
 
@@ -19,6 +19,11 @@ export function ReceitaImpressa({ receita }: { receita: Receita }) {
       </p>
       {receita.descricao && <p className="mx-auto mt-4 max-w-xl text-center font-serif italic leading-relaxed">{receita.descricao}</p>}
       <h2 className={`caixa mt-5 text-center text-3xl leading-tight tracking-[0.12em] ${cor}`}>{receita.titulo}</h2>
+      {(receita.credito || siteDaFonte(receita.fonte_url)) && (
+        <p className="mt-2 text-center font-serif text-sm italic text-tinta-suave">
+          Receita de <span className="not-italic font-semibold text-tinta">{receita.credito?.trim() || siteDaFonte(receita.fonte_url)}</span>
+        </p>
+      )}
       {detalhes.length > 0 && <p className="caixa mt-3 text-center text-[0.7rem] text-tinta-suave">{detalhes.join("  ·  ")}</p>}
 
       <h3 className={`caixa mt-8 mb-2 text-[0.7rem] ${cor}`}>Ingredientes</h3>

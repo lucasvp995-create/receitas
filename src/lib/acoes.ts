@@ -22,6 +22,7 @@ export type DadosReceita = {
   passos: string;
   dicas: string;
   fonte_url: string;
+  credito: string;
   foto_capa: string | null;
   origem?: string;
 };
@@ -43,6 +44,18 @@ function semNumeracao(passo: string) {
 function inteiro(texto: string) {
   const numero = Number.parseInt(texto, 10);
   return Number.isFinite(numero) && numero > 0 ? numero : null;
+}
+
+// Enquanto o 0004_credito.sql não roda no Supabase, a coluna "credito" não existe:
+// salvamos sem ela em vez de falhar.
+function semColunaCredito(erro: { code?: string; message?: string } | null) {
+  return Boolean(erro && /credito/.test(erro.message ?? "") && /PGRST204|42703/.test(erro.code ?? ""));
+}
+
+function semCredito(receita: Record<string, unknown>) {
+  const copia = { ...receita };
+  delete copia.credito;
+  return copia;
 }
 
 type Validacao = { erro: string } | { receita: Record<string, unknown> };
@@ -76,6 +89,7 @@ function validar(dados: DadosReceita): Validacao {
       passos,
       dicas: dados.dicas.trim() || null,
       fonte_url: fonte || null,
+      credito: dados.credito.trim().slice(0, 120) || null,
       foto_capa: dados.foto_capa,
     },
   };
@@ -87,15 +101,15 @@ export async function criarReceita(dados: DadosReceita): Promise<ResultadoSalvar
   if ("erro" in validado) return { erro: validado.erro };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("receitas")
-    .insert({
-      ...validado.receita,
-      autor_id: membro.id,
-      origem: dados.origem === "importada" || dados.origem === "sugerida" ? dados.origem : "familia",
-    })
-    .select("id")
-    .single();
+  const nova = {
+    ...validado.receita,
+    autor_id: membro.id,
+    origem: dados.origem === "importada" || dados.origem === "sugerida" ? dados.origem : "familia",
+  };
+  let { data, error } = await supabase.from("receitas").insert(nova).select("id").single();
+  if (semColunaCredito(error)) {
+    ({ data, error } = await supabase.from("receitas").insert(semCredito(nova)).select("id").single());
+  }
   if (error || !data) return { erro: "Não consegui salvar. Tente de novo." };
 
   revalidatePath("/", "layout");
@@ -108,11 +122,10 @@ export async function editarReceita(id: string, dados: DadosReceita): Promise<Re
   if ("erro" in validado) return { erro: validado.erro };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("receitas")
-    .update(validado.receita)
-    .eq("id", id)
-    .select("id");
+  let { data, error } = await supabase.from("receitas").update(validado.receita).eq("id", id).select("id");
+  if (semColunaCredito(error)) {
+    ({ data, error } = await supabase.from("receitas").update(semCredito(validado.receita)).eq("id", id).select("id"));
+  }
   if (error || !data?.length) return { erro: "Não consegui salvar. Só quem adicionou a receita pode editá-la." };
 
   revalidatePath("/", "layout");

@@ -67,8 +67,8 @@ export function Importador({ membroId }: { membroId: string }) {
       <>
         <h1 className="caixa text-2xl text-salgado">Confira a receita</h1>
         <p className="mt-2 mb-6 rounded-lg border-l-4 border-dourado bg-dourado/10 px-4 py-3 text-sm leading-relaxed">
-          A IA transcreveu a receita em português. Dê uma revisada nas quantidades e no capítulo antes de guardar, e
-          acrescente uma foto se quiser.
+          A IA transcreveu a receita em português. Confira os ingredientes e se é salgado, doce ou bebida antes de
+          guardar, e acrescente uma foto se quiser. Mudou as porções? As quantidades se ajustam sozinhas.
         </p>
         <FormularioReceita membroId={membroId} rascunho={rascunho} aoCancelar={() => setRascunho(null)} />
       </>

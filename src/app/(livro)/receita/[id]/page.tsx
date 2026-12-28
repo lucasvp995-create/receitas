@@ -9,7 +9,7 @@ import { BotaoImprimir } from "@/components/BotaoImprimir";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
 import { ListaIngredientes } from "@/components/ListaIngredientes";
 import { getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
-import { bandeira, DIFICULDADES, formatarTempo, ORIGENS, SECOES } from "@/lib/livro";
+import { bandeira, DIFICULDADES, formatarTempo, ORIGENS, SECOES, siteDaFonte } from "@/lib/livro";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
 
@@ -45,6 +45,8 @@ export default async function ReceitaPage({ params }: PageProps<"/receita/[id]">
     receita.porcoes && `Rende ${receita.porcoes} ${receita.porcoes === 1 ? "porção" : "porções"}`,
     receita.dificuldade && DIFICULDADES[receita.dificuldade],
   ].filter(Boolean);
+  // "Receita de Joshua Weissman"; sem nome, o site de onde veio.
+  const credito = receita.credito?.trim() || siteDaFonte(receita.fonte_url);
   const dataAdicionada = new Date(receita.criado_em).toLocaleDateString("pt-BR", {
     day: "numeric",
     month: "long",
@@ -66,6 +68,18 @@ export default async function ReceitaPage({ params }: PageProps<"/receita/[id]">
         <h1 className={`caixa mt-8 text-center text-3xl leading-tight tracking-[0.12em] first:mt-0 sm:text-5xl ${cor}`}>
           {receita.titulo}
         </h1>
+        {credito && (
+          <p className="mt-3 text-center font-serif text-tinta-suave italic">
+            Receita de{" "}
+            {receita.fonte_url ? (
+              <a href={receita.fonte_url} target="_blank" rel="noreferrer" className="font-semibold text-tinta not-italic underline decoration-borda underline-offset-4 hover:decoration-current">
+                {credito}
+              </a>
+            ) : (
+              <span className="font-semibold text-tinta not-italic">{credito}</span>
+            )}
+          </p>
+        )}
         <p className="caixa mt-4 text-center text-xs text-tinta-suave">
           {detalhes.join("  ·  ")}
         </p>

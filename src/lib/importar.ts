@@ -69,6 +69,7 @@ const ReceitaLida = z.object({
   ingredientes: z.array(z.string()),
   passos: z.array(z.string()),
   dicas: z.string().nullable(),
+  credito: z.string().nullable(),
 });
 
 const INSTRUCOES = `Você organiza o livro de receitas de uma família brasileira. Recebe o conteúdo de um site, de um vídeo, de fotos de um livro ou caderno, ou um texto colado, e transcreve a receita para o formato do livro.
@@ -84,6 +85,7 @@ Regras:
 - categoria: de preferência uma destas: ${CATEGORIAS.join(", ")}.
 - descricao: uma frase curta e acolhedora sobre o prato (até 25 palavras), sem exageros.
 - dicas: segredos, substituições e sugestões que a fonte der, em texto corrido; null se não houver.
+- credito: quem criou a receita, como deve aparecer em "Receita de …": o nome do chef, do canal do vídeo, do autor do blog (o "author" do JSON-LD) ou do livro, como "Joshua Weissman", "Rita Lobo" ou "Panelinha". Use o nome da pessoa em vez do nome do site quando a fonte der os dois. null se a fonte não disser (texto colado ou foto sem autor).
 - Ignore propagandas, comentários de leitores e histórias que não sejam da receita.
 - Se o conteúdo não tiver uma receita, responda encontrou_receita = false e deixe os outros campos vazios.`;
 
@@ -520,6 +522,7 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
     dicas: lida.dicas,
     foto_capa: null,
     fonte_url: fonte,
+    credito: lida.credito?.trim().slice(0, 120) || null,
     origem: "importada",
   };
 }

@@ -7,6 +7,7 @@ import { eSubtitulo } from "@/lib/livro";
 import { escalarLinha, formatarQuantidade } from "@/lib/porcoes";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
+const FUNDO = { salgado: "bg-salgado border-salgado", doce: "bg-doce border-doce", bebidas: "bg-bebidas border-bebidas" };
 // Sem o número de porções, ajustamos a receita inteira: metade, o dobro…
 const MULTIPLOS = [0.5, 1, 1.5, 2, 3, 4];
 
@@ -49,13 +50,18 @@ export function ListaIngredientes({
   const podeMais = porcoes ? pessoas < 99 : multiplo < MULTIPLOS.length - 1;
   const passo = (delta: number) =>
     porcoes ? setPessoas((atual) => atual + delta) : setMultiplo((atual) => atual + delta);
-  const botao = `grid size-8 place-items-center rounded-full border border-borda text-lg leading-none hover:bg-papel-escuro disabled:opacity-30`;
+  const botao = `grid size-8 place-items-center rounded-full text-lg leading-none hover:bg-papel-escuro disabled:opacity-30`;
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className={`caixa text-xs ${COR[secao]}`}>Ingredientes</h2>
-        <div className="flex items-center gap-2 print:hidden" role="group" aria-label="Ajustar porções">
+        <div>
+          <h2 className={`caixa text-xs ${COR[secao]}`}>Ingredientes</h2>
+          <p className="mt-1 text-xs text-tinta-suave print:hidden">
+            {riscados.size ? `${riscados.size} de ${ingredientes.filter((l) => !eSubtitulo(l)).length} separados` : "Toque para marcar o que já separou"}
+          </p>
+        </div>
+        <div className="flex items-center gap-1 rounded-full border border-borda bg-papel p-1 print:hidden" role="group" aria-label="Ajustar porções">
           <button type="button" onClick={() => passo(-1)} disabled={!podeMenos} className={botao} aria-label="Menos">−</button>
           <span className="caixa min-w-28 text-center text-xs" aria-live="polite">{rotulo}</span>
           <button type="button" onClick={() => passo(1)} disabled={!podeMais} className={botao} aria-label="Mais">+</button>
@@ -77,10 +83,21 @@ export function ListaIngredientes({
                 type="button"
                 onClick={() => alternar(indice)}
                 aria-pressed={riscados.has(indice)}
-                className={`w-full py-1 text-left leading-snug font-semibold transition ${
+                className={`flex w-full items-start gap-2.5 py-1.5 text-left leading-snug font-semibold transition ${
                   riscados.has(indice) ? "text-tinta-suave/60 line-through" : ""
                 }`}
               >
+                <span
+                  aria-hidden
+                  className={`mt-px grid size-[1.1rem] shrink-0 place-items-center rounded-full border-2 transition print:hidden ${
+                    riscados.has(indice) ? `border-current ${FUNDO[secao]} text-papel` : "border-borda"
+                  }`}
+                >
+                  {riscados.has(indice) && (
+                    <svg viewBox="0 0 12 12" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m2.5 6.2 2.3 2.3 4.7-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  )}
+                </span>
+                <span>
                 {escalarLinha(linha, fator).map((pedaco, posicao) =>
                   pedaco.mudou ? (
                     <span key={posicao} className={COR[secao]}>{pedaco.texto}</span>
@@ -88,6 +105,7 @@ export function ListaIngredientes({
                     pedaco.texto
                   ),
                 )}
+                </span>
               </button>
             </li>
           ),
