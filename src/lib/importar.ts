@@ -276,6 +276,44 @@ async function receitaDosLinks(descricao: string) {
   return null;
 }
 
+// Transcrição do que é falado no vídeo (YouTube, Instagram, TikTok), pela Supadata.
+// Só é chamada quando a descrição e os links não trazem a receita: o plano grátis tem 100 por mês.
+const API_TRANSCRICAO = "https://api.supadata.ai/v1/transcript";
+
+function pareceReceita(texto: string) {
+  const sinais = texto.match(
+    /ingredient|ingrediente|\b\d+\s?(g|kg|ml|l|oz|lb|cups?|xícaras?|colher(es)?|tbsp|tsp)\b|modo de preparo|instructions|method/gi,
+  );
+  return (sinais?.length ?? 0) >= 3;
+}
+
+async function transcricao(url: string): Promise<string | null> {
+  const chave = process.env.SUPADATA_API_KEY?.trim();
+  if (!chave) return null;
+  const pedir = (endereco: string) =>
+    fetch(endereco, { headers: { "x-api-key": chave }, signal: AbortSignal.timeout(30_000) })
+      .then(async (r) => ({ ok: r.ok, status: r.status, dados: await r.json().catch(() => null) }))
+      .catch(() => null);
+
+  let resposta = await pedir(`${API_TRANSCRICAO}?url=${encodeURIComponent(url)}&text=true&mode=auto`);
+  if (!resposta?.ok) {
+    if (resposta) console.error("supadata", resposta.status, JSON.stringify(resposta.dados));
+    return null;
+  }
+  // Vídeos longos ou sem legenda viram um trabalho assíncrono: espera até ~1 minuto.
+  const trabalho: string | undefined = resposta.dados?.jobId;
+  for (let tentativa = 0; trabalho && tentativa < 12; tentativa++) {
+    await new Promise((pronto) => setTimeout(pronto, 5_000));
+    resposta = await pedir(`${API_TRANSCRICAO}/${trabalho}`);
+    const situacao = resposta?.dados?.status;
+    if (situacao === "completed") break;
+    if (!resposta?.ok || situacao === "failed") return null;
+  }
+  const conteudo = resposta?.dados?.content;
+  const texto = typeof conteudo === "string" ? conteudo : Array.isArray(conteudo) ? conteudo.map((c) => c.text).join(" ") : "";
+  return texto.trim() ? texto.trim().slice(0, 60_000) : null;
+}
+
 // Do vídeo usamos o título, a descrição (onde muita gente escreve a receita) e as legendas.
 async function lerYoutube(url: URL) {
   const id = idDoVideo(url);
@@ -283,25 +321,33 @@ async function lerYoutube(url: URL) {
   const [resultadoApi, pagina] = await Promise.all([videoPelaApi(id), videoPelaPagina(id)]);
   const api = "video" in resultadoApi ? resultadoApi.video : null;
   const video = pagina ?? api;
-  if (!video) {
+  const descricao = video
+    ? api?.descricao && api.descricao.length > video.descricao.length
+      ? api.descricao
+      : video.descricao
+    : "";
+  const linkada = descricao ? await receitaDosLinks(descricao) : null;
+  const falada =
+    !linkada && !video?.legendas && !pareceReceita(descricao) ? await transcricao(`https://www.youtube.com/watch?v=${id}`) : null;
+
+  if (!video && !falada) {
     const motivo = "problema" in resultadoApi ? ` Motivo: ${resultadoApi.problema}.` : "";
     throw new ErroImportacao(
       `O YouTube não deixou ler esse vídeo.${motivo} Enquanto isso, abra a descrição do vídeo, copie a receita e cole na aba Texto.`,
     );
   }
-  if (!video.descricao.trim() && !video.legendas) {
+  if (!descricao.trim() && !video?.legendas && !falada) {
     throw new ErroImportacao(
-      "Esse vídeo não tem descrição escrita, então não há receita para ler. Se ela só aparece falada, cole o texto ou mande um print.",
+      "Esse vídeo não tem descrição escrita e não consegui ouvir o que é falado nele. Cole o texto ou mande um print.",
     );
   }
-  const descricao = api?.descricao && api.descricao.length > video.descricao.length ? api.descricao : video.descricao;
-  const linkada = await receitaDosLinks(descricao);
   return [
-    `Vídeo do YouTube: ${video.titulo}`,
-    `Canal: ${video.canal}`,
-    `Descrição do vídeo:\n${descricao}`,
-    video.legendas ? `Legendas do vídeo (${video.idioma}):\n${video.legendas}` : "As legendas do vídeo não estão disponíveis.",
+    video ? `Vídeo do YouTube: ${video.titulo}` : "Vídeo do YouTube",
+    video ? `Canal: ${video.canal}` : "",
+    descricao ? `Descrição do vídeo:\n${descricao}` : "",
+    video?.legendas ? `Legendas do vídeo (${video.idioma}):\n${video.legendas}` : "",
     linkada ?? "",
+    falada ? `Transcrição do que é falado no vídeo:\n${falada}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -323,7 +369,7 @@ async function lerSite(url: URL) {
 }
 
 // Instagram e TikTok: a legenda do post e a imagem de capa (muita gente põe a receita
-// escrita na capa). A receita só falada no vídeo ainda fica de fora.
+// escrita na capa). Se a legenda não tem a receita, ouvimos o vídeo (transcricao).
 export function eRedeSocial(url: URL) {
   return /(^|\.)(instagram\.com|tiktok\.com)$/.test(url.hostname);
 }
@@ -375,6 +421,10 @@ async function imagemEmBase64(endereco: string | null) {
 
 async function lerRedeSocial(url: URL): Promise<Anthropic.Beta.BetaContentBlockParam[]> {
   const post = url.hostname.endsWith("tiktok.com") ? await lerTiktok(url) : await lerInstagram(url);
+  const falada = !post || !pareceReceita(post.texto) ? await transcricao(url.toString()) : null;
+  if (!post && falada) {
+    return [{ type: "text", text: `Fonte: ${url}\n\nTranscrição do que é falado no vídeo:\n${falada}` }];
+  }
   if (!post) {
     throw new ErroImportacao(
       "Não consegui abrir esse post (ele pode ser privado). Copie a legenda e use a aba Texto, ou mande um print na aba Foto.",
@@ -385,7 +435,7 @@ async function lerRedeSocial(url: URL): Promise<Anthropic.Beta.BetaContentBlockP
     ...(imagem ? [{ type: "image" as const, source: { type: "base64" as const, ...imagem } }] : []),
     {
       type: "text",
-      text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem é a capa do post; ela pode ter a receita escrita." : ""}`,
+      text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem é a capa do post; ela pode ter a receita escrita." : ""}${falada ? `\n\nTranscrição do que é falado no vídeo:\n${falada}` : ""}`,
     },
   ];
 }
@@ -451,7 +501,7 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
   if (!lida.encontrou_receita || lida.ingredientes.length === 0) {
     throw new ErroImportacao(
       entrada.tipo === "link"
-        ? "Não encontrei a receita nesse link. Se ela só aparece falada no vídeo, ainda não consigo ouvir: cole o texto ou mande um print."
+        ? "Não encontrei a receita nesse link, nem escrita nem falada. Cole o texto ou mande um print."
         : "Não encontrei uma receita aqui. Confira se os ingredientes e o modo de preparo aparecem.",
     );
   }

@@ -118,8 +118,8 @@ export function Importador({ membroId }: { membroId: string }) {
               autoFocus
             />
             <p className="mt-2 text-sm text-tinta-suave">
-              Blogs e sites de receita em qualquer idioma, vídeos do YouTube e posts do Instagram e do TikTok (a IA lê a
-              legenda e a capa do post).
+              Blogs e sites de receita em qualquer idioma, vídeos do YouTube e posts do Instagram e do TikTok. A IA lê
+              a descrição, abre o link da receita e, se precisar, ouve o vídeo.
             </p>
           </>
         )}

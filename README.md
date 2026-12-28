@@ -67,6 +67,7 @@ Run `supabase/migrations/0003_compras.sql` in the Supabase SQL Editor (once).
 1. At [vercel.com](https://vercel.com) choose **Add New → Project** and import this GitHub repository.
 2. Add the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with the values from step 1.4, plus `ANTHROPIC_API_KEY` for the AI import (create one at [platform.claude.com](https://platform.claude.com) → API Keys and add a little credit; setting a monthly spend limit there is a good idea). Then deploy.
    - Optional: `YOUTUBE_API_KEY` (Google Cloud → enable **YouTube Data API v3** → Credentials → API key, free). YouTube sometimes refuses to show video pages to servers; with this key the import can still read the video description, which is where most cooks write the recipe.
+   - Optional: `SUPADATA_API_KEY` ([supadata.ai](https://supadata.ai), 100 free transcripts a month). When a video's description and links have no recipe, the import transcribes what is said in the video (YouTube, Instagram, TikTok).
 3. Back in Supabase, **Authentication → URL Configuration**: set **Site URL** to your Vercel address (for example `https://receitas-vidal.vercel.app`) and add `https://receitas-vidal.vercel.app/auth/callback` to **Redirect URLs**.
 
 ### 4. On the phones
