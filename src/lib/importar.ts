@@ -172,15 +172,37 @@ function idDoVideo(url: URL) {
 }
 
 // A API oficial do YouTube devolve a descrição completa e funciona de qualquer servidor.
-async function videoPelaApi(id: string): Promise<Video | null> {
-  const chave = process.env.YOUTUBE_API_KEY;
-  if (!chave) return null;
+type ResultadoApi = { video: Video } | { problema: string };
+
+async function videoPelaApi(id: string): Promise<ResultadoApi> {
+  const chave = process.env.YOUTUBE_API_KEY?.trim();
+  if (!chave) {
+    return { problema: "falta a chave YOUTUBE_API_KEY nas variáveis da Vercel (e publicar de novo depois de adicionar)" };
+  }
   const resposta = await fetch(
-    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${chave}`,
+    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${encodeURIComponent(chave)}`,
     { signal: AbortSignal.timeout(10_000) },
   ).catch(() => null);
-  const trecho = resposta?.ok ? (await resposta.json()).items?.[0]?.snippet : null;
-  return trecho ? { titulo: trecho.title, canal: trecho.channelTitle, descricao: trecho.description, legendas: "" } : null;
+  if (!resposta) return { problema: "a API do YouTube não respondeu" };
+  const dados = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    const motivo: string = dados?.error?.errors?.[0]?.reason ?? dados?.error?.status ?? "";
+    console.error("youtube api", resposta.status, JSON.stringify(dados?.error ?? {}));
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(motivo) || /has not been used|is disabled/i.test(dados?.error?.message ?? "")) {
+      return { problema: "a YouTube Data API v3 não está ativada no projeto do Google Cloud dessa chave" };
+    }
+    if (/keyInvalid|API_KEY_INVALID|badRequest/i.test(motivo) || resposta.status === 400) {
+      return { problema: "a chave YOUTUBE_API_KEY é inválida (confira se foi copiada inteira)" };
+    }
+    if (/quota/i.test(motivo)) return { problema: "a cota diária grátis da API do YouTube acabou; amanhã volta" };
+    if (resposta.status === 403) {
+      return { problema: "o Google recusou a chave YOUTUBE_API_KEY (confira as restrições da chave no Google Cloud)" };
+    }
+    return { problema: `a API do YouTube deu erro ${resposta.status}` };
+  }
+  const trecho = dados?.items?.[0]?.snippet;
+  if (!trecho) return { problema: "o vídeo não existe ou é privado" };
+  return { video: { titulo: trecho.title, canal: trecho.channelTitle, descricao: trecho.description ?? "", legendas: "" } };
 }
 
 // A página do vídeo traz também as legendas, mas o YouTube às vezes pede login a servidores.
@@ -226,11 +248,18 @@ async function videoPelaPagina(id: string): Promise<Video | null> {
 async function lerYoutube(url: URL) {
   const id = idDoVideo(url);
   if (!id) throw new ErroImportacao("Não reconheci esse link do YouTube. Copie o link pelo botão Compartilhar do vídeo.");
-  const [api, pagina] = await Promise.all([videoPelaApi(id), videoPelaPagina(id)]);
+  const [resultadoApi, pagina] = await Promise.all([videoPelaApi(id), videoPelaPagina(id)]);
+  const api = "video" in resultadoApi ? resultadoApi.video : null;
   const video = pagina ?? api;
   if (!video) {
+    const motivo = "problema" in resultadoApi ? ` Motivo: ${resultadoApi.problema}.` : "";
     throw new ErroImportacao(
-      "O YouTube não deixou ler esse vídeo agora. Abra a descrição do vídeo, copie a receita e cole na aba Texto.",
+      `O YouTube não deixou ler esse vídeo.${motivo} Enquanto isso, abra a descrição do vídeo, copie a receita e cole na aba Texto.`,
+    );
+  }
+  if (!video.descricao.trim() && !video.legendas) {
+    throw new ErroImportacao(
+      "Esse vídeo não tem descrição escrita, então não há receita para ler. Se ela só aparece falada, cole o texto ou mande um print.",
     );
   }
   const descricao = api?.descricao && api.descricao.length > video.descricao.length ? api.descricao : video.descricao;
