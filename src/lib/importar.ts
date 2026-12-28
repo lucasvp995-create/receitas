@@ -246,6 +246,36 @@ async function videoPelaPagina(id: string): Promise<Video | null> {
   };
 }
 
+// Muitos cozinheiros só põem na descrição um link para a receita no site deles.
+const NAO_E_RECEITA =
+  /(^|\.)(youtube\.com|youtu\.be|instagram\.com|tiktok\.com|facebook\.com|fb\.me|twitter\.com|x\.com|threads\.net|pinterest\.com|patreon\.com|discord\.gg|twitch\.tv|spotify\.com|apple\.com|amazon\.[a-z.]+|amzn\.to|linktr\.ee|shopify\.com|snapchat\.com)$/;
+
+function linksDaDescricao(descricao: string) {
+  const vistos = new Set<string>();
+  const links: URL[] = [];
+  for (const [bruto] of descricao.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
+    let url: URL;
+    try {
+      url = verificarLink(bruto.replace(/[.,;:!?]+$/, ""));
+    } catch {
+      continue;
+    }
+    if (NAO_E_RECEITA.test(url.hostname) || vistos.has(url.href)) continue;
+    vistos.add(url.href);
+    links.push(url);
+  }
+  // Primeiro os que parecem página de receita.
+  return links.sort((a, b) => Number(/recipe|receita|post/i.test(b.pathname)) - Number(/recipe|receita|post/i.test(a.pathname)));
+}
+
+async function receitaDosLinks(descricao: string) {
+  for (const url of linksDaDescricao(descricao).slice(0, 3)) {
+    const texto = await lerSite(url).catch(() => null);
+    if (texto && /JSON-LD|ingredient|ingrediente/i.test(texto)) return `Página da receita linkada na descrição (${url}):\n${texto}`;
+  }
+  return null;
+}
+
 // Do vídeo usamos o título, a descrição (onde muita gente escreve a receita) e as legendas.
 async function lerYoutube(url: URL) {
   const id = idDoVideo(url);
@@ -265,12 +295,16 @@ async function lerYoutube(url: URL) {
     );
   }
   const descricao = api?.descricao && api.descricao.length > video.descricao.length ? api.descricao : video.descricao;
+  const linkada = await receitaDosLinks(descricao);
   return [
     `Vídeo do YouTube: ${video.titulo}`,
     `Canal: ${video.canal}`,
     `Descrição do vídeo:\n${descricao}`,
     video.legendas ? `Legendas do vídeo (${video.idioma}):\n${video.legendas}` : "As legendas do vídeo não estão disponíveis.",
-  ].join("\n\n");
+    linkada ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 async function lerSite(url: URL) {
