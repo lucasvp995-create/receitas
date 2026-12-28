@@ -9,6 +9,8 @@ import { CATEGORIAS, PAISES, type Rascunho } from "@/lib/livro";
 // e devolve um rascunho já no formato do livro, em português do Brasil.
 
 const LIMITE_TEXTO = 150_000;
+// Texto da página mandado à IA: o bastante para uma receita, pouco para ler rápido.
+const LIMITE_PAGINA = 40_000;
 const NAVEGADOR = {
   "User-Agent":
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
@@ -16,6 +18,43 @@ const NAVEGADOR = {
 };
 
 export class ErroImportacao extends Error {}
+
+// Traduz as falhas da API da Anthropic numa frase que diz à família o que aconteceu
+// (e a quem configura o app, o que conferir na Vercel ou no Console da Anthropic).
+export function mensagemDaIa(erro: unknown) {
+  if (erro instanceof Anthropic.AuthenticationError) {
+    return "A chave da IA (ANTHROPIC_API_KEY) na Vercel está errada ou foi apagada. Confira a chave e publique de novo.";
+  }
+  if (erro instanceof Anthropic.PermissionDeniedError) {
+    return "A conta da Anthropic não tem permissão para usar a IA. Confira a conta no Console da Anthropic.";
+  }
+  if (erro instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(erro.message)) {
+    return "A conta da Anthropic está sem créditos. Adicione créditos em Billing no Console da Anthropic.";
+  }
+  if (erro instanceof Anthropic.NotFoundError) {
+    return "O modelo de IA usado pelo app não foi encontrado. O app precisa de uma atualização.";
+  }
+  if (erro instanceof Anthropic.RateLimitError || erro instanceof Anthropic.InternalServerError) {
+    return "A IA está ocupada agora. Tente de novo em um minuto.";
+  }
+  if (erro instanceof Anthropic.APIConnectionTimeoutError) {
+    return "A IA demorou demais para responder. Tente de novo, ou cole só o trecho da receita.";
+  }
+  if (erro instanceof Anthropic.APIError && erro.status) {
+    return `A IA recusou o pedido (erro ${erro.status}). Tente de novo; se continuar, avise quem cuida do app.`;
+  }
+  return "Algo deu errado ao ler a receita. Tente de novo.";
+}
+
+export function clienteIa() {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    throw new ErroImportacao(
+      "A IA ainda não está configurada: falta a chave ANTHROPIC_API_KEY nas variáveis da Vercel.",
+    );
+  }
+  // Responde antes de a Vercel derrubar a função (maxDuration = 300 s em /importar).
+  return new Anthropic({ timeout: 240_000, maxRetries: 1 });
+}
 
 const ReceitaLida = z.object({
   encontrou_receita: z.boolean(),
@@ -53,6 +92,8 @@ function textoDoHtml(html: string) {
     .replace(/<(script|style|noscript|svg|nav|footer|header|form|iframe)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<br\s*\/?>|<\/(p|li|h[1-6]|div|tr)>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, decimal) => String.fromCodePoint(Number(decimal)))
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
@@ -133,15 +174,37 @@ function idDoVideo(url: URL) {
 }
 
 // A API oficial do YouTube devolve a descrição completa e funciona de qualquer servidor.
-async function videoPelaApi(id: string): Promise<Video | null> {
-  const chave = process.env.YOUTUBE_API_KEY;
-  if (!chave) return null;
+type ResultadoApi = { video: Video } | { problema: string };
+
+async function videoPelaApi(id: string): Promise<ResultadoApi> {
+  const chave = process.env.YOUTUBE_API_KEY?.trim();
+  if (!chave) {
+    return { problema: "falta a chave YOUTUBE_API_KEY nas variáveis da Vercel (e publicar de novo depois de adicionar)" };
+  }
   const resposta = await fetch(
-    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${chave}`,
+    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${encodeURIComponent(chave)}`,
     { signal: AbortSignal.timeout(10_000) },
   ).catch(() => null);
-  const trecho = resposta?.ok ? (await resposta.json()).items?.[0]?.snippet : null;
-  return trecho ? { titulo: trecho.title, canal: trecho.channelTitle, descricao: trecho.description, legendas: "" } : null;
+  if (!resposta) return { problema: "a API do YouTube não respondeu" };
+  const dados = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    const motivo: string = dados?.error?.errors?.[0]?.reason ?? dados?.error?.status ?? "";
+    console.error("youtube api", resposta.status, JSON.stringify(dados?.error ?? {}));
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(motivo) || /has not been used|is disabled/i.test(dados?.error?.message ?? "")) {
+      return { problema: "a YouTube Data API v3 não está ativada no projeto do Google Cloud dessa chave" };
+    }
+    if (/keyInvalid|API_KEY_INVALID|badRequest/i.test(motivo) || resposta.status === 400) {
+      return { problema: "a chave YOUTUBE_API_KEY é inválida (confira se foi copiada inteira)" };
+    }
+    if (/quota/i.test(motivo)) return { problema: "a cota diária grátis da API do YouTube acabou; amanhã volta" };
+    if (resposta.status === 403) {
+      return { problema: "o Google recusou a chave YOUTUBE_API_KEY (confira as restrições da chave no Google Cloud)" };
+    }
+    return { problema: `a API do YouTube deu erro ${resposta.status}` };
+  }
+  const trecho = dados?.items?.[0]?.snippet;
+  if (!trecho) return { problema: "o vídeo não existe ou é privado" };
+  return { video: { titulo: trecho.title, canal: trecho.channelTitle, descricao: trecho.description ?? "", legendas: "" } };
 }
 
 // A página do vídeo traz também as legendas, mas o YouTube às vezes pede login a servidores.
@@ -187,11 +250,18 @@ async function videoPelaPagina(id: string): Promise<Video | null> {
 async function lerYoutube(url: URL) {
   const id = idDoVideo(url);
   if (!id) throw new ErroImportacao("Não reconheci esse link do YouTube. Copie o link pelo botão Compartilhar do vídeo.");
-  const [api, pagina] = await Promise.all([videoPelaApi(id), videoPelaPagina(id)]);
+  const [resultadoApi, pagina] = await Promise.all([videoPelaApi(id), videoPelaPagina(id)]);
+  const api = "video" in resultadoApi ? resultadoApi.video : null;
   const video = pagina ?? api;
   if (!video) {
+    const motivo = "problema" in resultadoApi ? ` Motivo: ${resultadoApi.problema}.` : "";
     throw new ErroImportacao(
-      "O YouTube não deixou ler esse vídeo agora. Abra a descrição do vídeo, copie a receita e cole na aba Texto.",
+      `O YouTube não deixou ler esse vídeo.${motivo} Enquanto isso, abra a descrição do vídeo, copie a receita e cole na aba Texto.`,
+    );
+  }
+  if (!video.descricao.trim() && !video.legendas) {
+    throw new ErroImportacao(
+      "Esse vídeo não tem descrição escrita, então não há receita para ler. Se ela só aparece falada, cole o texto ou mande um print.",
     );
   }
   const descricao = api?.descricao && api.descricao.length > video.descricao.length ? api.descricao : video.descricao;
@@ -207,13 +277,83 @@ async function lerSite(url: URL) {
   const html = await baixar(url.toString());
   const titulo = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "";
   const estruturada = receitaEstruturada(html);
+  // Com a receita estruturada, um pedaço do texto basta para dicas; sem ela, vai mais texto.
+  const texto = textoDoHtml(html).slice(0, estruturada.length ? 8_000 : LIMITE_PAGINA);
   return [
     `Página: ${titulo}`,
-    estruturada.length ? `Receita estruturada da página (JSON-LD):\n${estruturada.join("\n")}` : "",
-    `Texto da página:\n${textoDoHtml(html)}`,
+    estruturada.length ? `Receita estruturada da página (JSON-LD):\n${estruturada.join("\n").slice(0, 60_000)}` : "",
+    `Texto da página:\n${texto}`,
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+// Instagram e TikTok: a legenda do post e a imagem de capa (muita gente põe a receita
+// escrita na capa). A receita só falada no vídeo ainda fica de fora.
+export function eRedeSocial(url: URL) {
+  return /(^|\.)(instagram\.com|tiktok\.com)$/.test(url.hostname);
+}
+
+type Post = { texto: string; imagem: string | null };
+
+function meta(html: string, nome: string) {
+  const valor =
+    html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${nome}["'][^>]+content=["']([^"']*)["']`, "i"))?.[1] ??
+    html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${nome}["']`, "i"))?.[1];
+  return valor ? textoDoHtml(valor) : null;
+}
+
+async function lerTiktok(url: URL): Promise<Post | null> {
+  const resposta = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url.toString())}`, {
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  const dados = resposta?.ok ? await resposta.json().catch(() => null) : null;
+  if (!dados?.title) return null;
+  return { texto: `Post do TikTok de ${dados.author_name ?? "?"}:\n${dados.title}`, imagem: dados.thumbnail_url ?? null };
+}
+
+async function lerInstagram(url: URL): Promise<Post | null> {
+  // O Instagram mostra a legenda nas etiquetas de pré-visualização de links.
+  const resposta = await fetch(url.toString(), {
+    headers: { "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" },
+    redirect: "follow",
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null);
+  if (!resposta?.ok) return null;
+  const html = await resposta.text();
+  const legenda = meta(html, "og:description") ?? meta(html, "description");
+  if (!legenda) return null;
+  return {
+    texto: `Post do Instagram: ${meta(html, "og:title") ?? ""}\nLegenda:\n${legenda}`,
+    imagem: meta(html, "og:image"),
+  };
+}
+
+async function imagemEmBase64(endereco: string | null) {
+  if (!endereco) return null;
+  const resposta = await fetch(endereco, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  const tipo = resposta?.headers.get("content-type") ?? "";
+  if (!resposta?.ok || !/^image\/(jpeg|png|webp|gif)/.test(tipo)) return null;
+  const dados = Buffer.from(await resposta.arrayBuffer());
+  if (dados.length > 4_000_000) return null;
+  return { media_type: tipo.split(";")[0] as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: dados.toString("base64") };
+}
+
+async function lerRedeSocial(url: URL): Promise<Anthropic.Beta.BetaContentBlockParam[]> {
+  const post = url.hostname.endsWith("tiktok.com") ? await lerTiktok(url) : await lerInstagram(url);
+  if (!post) {
+    throw new ErroImportacao(
+      "Não consegui abrir esse post (ele pode ser privado). Copie a legenda e use a aba Texto, ou mande um print na aba Foto.",
+    );
+  }
+  const imagem = await imagemEmBase64(post.imagem);
+  return [
+    ...(imagem ? [{ type: "image" as const, source: { type: "base64" as const, ...imagem } }] : []),
+    {
+      type: "text",
+      text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem é a capa do post; ela pode ter a receita escrita." : ""}`,
+    },
+  ];
 }
 
 export type Entrada =
@@ -228,11 +368,15 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
   if (entrada.tipo === "link") {
     const url = verificarLink(entrada.url);
     fonte = url.toString();
-    const texto = eYoutube(url) ? await lerYoutube(url) : await lerSite(url);
-    if (texto.length > LIMITE_TEXTO) {
-      throw new ErroImportacao("Essa página é grande demais para ler. Tente uma foto ou cole só o trecho da receita.");
+    if (eRedeSocial(url)) {
+      conteudo = await lerRedeSocial(url);
+    } else {
+      const texto = eYoutube(url) ? await lerYoutube(url) : await lerSite(url);
+      if (texto.length > LIMITE_TEXTO) {
+        throw new ErroImportacao("Essa página é grande demais para ler. Tente uma foto ou cole só o trecho da receita.");
+      }
+      conteudo = [{ type: "text", text: `Fonte: ${fonte}\n\n${texto}` }];
     }
-    conteudo = [{ type: "text", text: `Fonte: ${fonte}\n\n${texto}` }];
   } else if (entrada.tipo === "fotos") {
     if (entrada.imagens.length === 0) throw new ErroImportacao("Escolha pelo menos uma foto.");
     conteudo = [
@@ -255,13 +399,13 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
     conteudo = [{ type: "text", text: texto }];
   }
 
-  const client = new Anthropic();
+  const client = clienteIa();
   const resposta = await client.beta.messages.parse({
     model: "claude-opus-5-5",
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(ReceitaLida) },
+    output_config: { effort: "low", format: betaZodOutputFormat(ReceitaLida) },
     system: INSTRUCOES,
     messages: [{ role: "user", content: conteudo }],
   });
@@ -273,7 +417,7 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
   if (!lida.encontrou_receita || lida.ingredientes.length === 0) {
     throw new ErroImportacao(
       entrada.tipo === "link"
-        ? "Não encontrei uma receita nesse link. Se ela está só falada no vídeo, cole a descrição ou tire foto."
+        ? "Não encontrei a receita nesse link. Se ela só aparece falada no vídeo, ainda não consigo ouvir: cole o texto ou mande um print."
         : "Não encontrei uma receita aqui. Confira se os ingredientes e o modo de preparo aparecem.",
     );
   }

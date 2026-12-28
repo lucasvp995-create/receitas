@@ -4,8 +4,8 @@ import { getMembro } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Importar receita" };
 
-// Ler um vídeo ou várias fotos pode levar quase um minuto.
-export const maxDuration = 120;
+// Ler um vídeo ou várias fotos pode levar mais de um minuto. 300 s é o máximo do plano grátis da Vercel.
+export const maxDuration = 300;
 
 export default async function ImportarPage() {
   const membro = await getMembro();

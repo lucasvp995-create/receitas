@@ -51,9 +51,14 @@ export function Importador({ membroId }: { membroId: string }) {
       } else {
         entrada = modo === "link" ? { tipo: "link", url: link } : { tipo: "texto", texto };
       }
-      const resultado = await importarReceita(entrada);
-      if ("erro" in resultado) setErro(resultado.erro);
-      else setRascunho(resultado.rascunho);
+      try {
+        const resultado = await importarReceita(entrada);
+        if ("erro" in resultado) setErro(resultado.erro);
+        else setRascunho(resultado.rascunho);
+      } catch {
+        // O servidor caiu ou estourou o tempo: sem isso a tela ficava "Lendo a receita…" para sempre.
+        setErro("A leitura demorou demais e foi interrompida. Tente de novo, ou cole só o trecho da receita na aba Texto.");
+      }
     });
   }
 
@@ -113,8 +118,8 @@ export function Importador({ membroId }: { membroId: string }) {
               autoFocus
             />
             <p className="mt-2 text-sm text-tinta-suave">
-              Blogs e sites de receita, em qualquer idioma, e vídeos do YouTube. Instagram e TikTok ainda não: copie a
-              legenda do post e use a aba Texto.
+              Blogs e sites de receita em qualquer idioma, vídeos do YouTube e posts do Instagram e do TikTok (a IA lê a
+              legenda e a capa do post).
             </p>
           </>
         )}
