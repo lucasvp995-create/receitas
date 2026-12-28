@@ -8,6 +8,7 @@ import { BotaoFavorito } from "@/components/BotaoFavorito";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
 import { ListaIngredientes } from "@/components/ListaIngredientes";
+import { ModoCozinha } from "@/components/ModoCozinha";
 import { getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
 import { bandeira, DIFICULDADES, formatarTempo, ORIGENS, SECOES, siteDaFonte } from "@/lib/livro";
 
@@ -86,6 +87,16 @@ export default async function ReceitaPage({ params }: PageProps<"/receita/[id]">
         <div className="mt-5 flex flex-col items-center gap-3 print:hidden">
           <BotaoAmassava receitaId={receita.id} alvo={{ receita_id: receita.id }} nomes={amassaram.outros} eu={amassaram.eu} />
           <BotaoFavorito receitaId={receita.id} favorito={familia.favorito} />
+        </div>
+        <div className="mt-6">
+          <ModoCozinha
+            titulo={receita.titulo}
+            secao={receita.secao}
+            ingredientes={receita.ingredientes}
+            passos={receita.passos}
+            porcoes={receita.porcoes}
+            dicas={receita.dicas}
+          />
         </div>
 
         <section className="mt-10" aria-label="Ingredientes">
