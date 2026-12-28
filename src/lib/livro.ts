@@ -41,6 +41,8 @@ export type Receita = {
   dicas: string | null;
   foto_capa: string | null;
   fonte_url: string | null;
+  // Quem criou a receita: um chef, um canal, um livro, a vó. Vazio se não se sabe.
+  credito?: string | null;
   origem: keyof typeof ORIGENS;
   autor_id: string;
   criado_em: string;
@@ -98,6 +100,16 @@ export function formatarTempo(minutos: number | null) {
   const horas = Math.floor(minutos / 60);
   const resto = minutos % 60;
   return resto ? `${horas} h ${resto} min` : `${horas} h`;
+}
+
+// "youtube.com", "joshuaweissman.com": o site de onde a receita veio, para dar o crédito.
+export function siteDaFonte(url: string | null) {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^(www|m)\./, "");
+  } catch {
+    return null;
+  }
 }
 
 // Uma linha de ingrediente terminada em ":" é um subtítulo, como "Para o molho:".
