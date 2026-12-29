@@ -3,6 +3,7 @@ import { Barlow, Fraunces, Jost } from "next/font/google";
 import "./globals.css";
 import { Abertura } from "@/components/Abertura";
 import { OuvirInstalacao } from "@/components/OuvirInstalacao";
+import { PuxarParaAtualizar } from "@/components/PuxarParaAtualizar";
 
 // Serifa encorpada para capa e textos, caixa alta geométrica para títulos, sans limpa para receitas
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["SOFT", "opsz"] });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Abertura />
         <OuvirInstalacao />
+        <PuxarParaAtualizar />
         {children}
       </body>
     </html>
