@@ -11,9 +11,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="flex flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <Capa>
-          <div className="mt-10">
-            <BotaoGoogle />
-          </div>
+          <BotaoGoogle />
         </Capa>
         {erro && (
           <p className="mt-4 text-center text-sm text-salgado">

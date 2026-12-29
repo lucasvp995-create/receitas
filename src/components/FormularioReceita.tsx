@@ -331,7 +331,7 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
       {erro && <p role="alert" className="rounded-lg bg-salgado/10 px-4 py-3 text-salgado">{erro}</p>}
 
       <div className="flex items-center gap-3 border-t border-borda pt-5">
-        <button disabled={salvando} className="rounded-full bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
+        <button disabled={salvando} className="rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
           {salvando ? "Salvando…" : receita ? "Salvar alterações" : "Guardar no livro"}
         </button>
         <button type="button" onClick={aoCancelar ?? (() => history.back())} className="rounded-full px-4 py-3 text-tinta-suave hover:bg-papel-escuro">

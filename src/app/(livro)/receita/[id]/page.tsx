@@ -63,7 +63,7 @@ export default async function ReceitaPage({ params, searchParams }: PageProps<"/
     {festa && (
       <Celebracao receitaId={receita.id} titulo={receita.titulo} secao={receita.secao} minhas={festa.minhas} livro={festa.livro} />
     )}
-    <article className="mx-auto max-w-4xl overflow-hidden rounded-md border border-borda bg-papel-claro shadow-[0_10px_30px_-18px_rgb(43_45_62/0.35)] print:border-0 print:shadow-none">
+    <article className="argila mx-auto max-w-4xl overflow-hidden rounded-[2rem] print:rounded-none">
       {receita.foto_capa && (
         <div className="relative aspect-[16/10] sm:aspect-[16/8]">
           <Image src={receita.foto_capa} alt={receita.titulo} fill priority sizes="(min-width: 896px) 896px, 100vw" className="object-cover" />
@@ -122,7 +122,7 @@ export default async function ReceitaPage({ params, searchParams }: PageProps<"/
         </section>
 
         {receita.dicas && (
-          <aside className="mt-6 border-l-4 border-dourado bg-dourado/10 px-4 py-3">
+          <aside className="argila-cor mt-6 rounded-2xl bg-dourado/25 px-4 py-3">
             <h2 className="caixa text-xs">Dicas</h2>
             <p className="mt-1 font-serif leading-relaxed whitespace-pre-line">{receita.dicas}</p>
           </aside>

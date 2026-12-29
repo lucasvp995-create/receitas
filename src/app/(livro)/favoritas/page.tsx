@@ -15,7 +15,7 @@ export default async function FavoritasPage() {
       {receitas.length > 0 ? (
         <GradeReceitas receitas={receitas} />
       ) : (
-        <div className="bg-papel-claro rounded-md border border-dashed border-borda p-8 text-center text-tinta-suave">
+        <div className="argila rounded-[1.75rem] p-8 text-center text-tinta-suave">
           <p>Sua lista está vazia.</p>
           <p className="mt-1 text-sm">Abra uma receita e toque em “Quero fazer” para guardá-la aqui.</p>
           <Link href="/" className="mt-4 inline-block underline hover:text-tinta">Folhear o livro</Link>

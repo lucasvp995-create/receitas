@@ -86,7 +86,7 @@ export function Importador({ membroId }: { membroId: string }) {
         revisa antes de guardar.
       </p>
 
-      <div role="tablist" className="mt-6 grid grid-cols-3 gap-1 rounded-full border border-borda bg-papel p-1">
+      <div role="tablist" className="mt-6 grid grid-cols-3 gap-1 rounded-full bg-papel-escuro/70 p-1 shadow-[inset_0_2px_4px_rgb(59_62_84/0.15)]">
         {(Object.keys(MODOS) as Modo[]).map((opcao) => (
           <button
             key={opcao}
@@ -178,7 +178,7 @@ export function Importador({ membroId }: { membroId: string }) {
       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-borda pt-5">
         <button
           disabled={!pronto || lendo}
-          className="rounded-full bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-50"
+          className="rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-50"
         >
           {lendo ? "Lendo a receita…" : "Ler receita"}
         </button>

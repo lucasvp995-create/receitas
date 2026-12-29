@@ -113,7 +113,7 @@ export function FormularioPerfil({ membro, fotoGoogle }: { membro: Membro; fotoG
       )}
 
       <div className="border-t border-borda pt-5">
-        <button disabled={salvando || enviando} className="rounded-full bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
+        <button disabled={salvando || enviando} className="rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
           {salvando ? "Salvando…" : "Salvar perfil"}
         </button>
       </div>

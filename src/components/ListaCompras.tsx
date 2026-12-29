@@ -45,11 +45,11 @@ export function ListaCompras({ itens }: { itens: ItemCompra[] }) {
       >
         <label htmlFor="novo-item" className="sr-only">Novo item</label>
         <input id="novo-item" value={novo} onChange={(evento) => setNovo(evento.target.value)} placeholder="Adicionar item (ex.: papel-toalha)" className="campo" />
-        <button className="shrink-0 rounded-full bg-capa px-4 font-semibold text-papel hover:bg-capa-escura">Pôr</button>
+        <button className="shrink-0 rounded-full argila-botao bg-capa px-4 font-semibold text-papel hover:bg-capa-escura">Pôr</button>
       </form>
 
       {lista.length === 0 ? (
-        <div className="rounded-md border border-dashed border-borda p-8 text-center text-tinta-suave">
+        <div className="argila rounded-[1.75rem] p-8 text-center text-tinta-suave">
           <p>Sua lista está vazia.</p>
           <p className="mt-1 text-sm">Numa receita, toque em “Pôr na lista de compras”: os ingredientes vêm já na quantidade de porções escolhida.</p>
           <Link href="/" className="mt-4 inline-block underline hover:text-tinta">Folhear o livro</Link>
@@ -90,7 +90,7 @@ export function ListaCompras({ itens }: { itens: ItemCompra[] }) {
           </div>
 
           <div className="mt-7 flex flex-wrap items-center gap-2 border-t border-borda pt-5">
-            <button type="button" onClick={copiar} className="rounded-full bg-capa px-4 py-2 text-sm font-semibold text-papel hover:bg-capa-escura">
+            <button type="button" onClick={copiar} className="rounded-full argila-botao bg-capa px-4 py-2 text-sm font-semibold text-papel hover:bg-capa-escura">
               {copiado ? "Copiada!" : "Copiar para o WhatsApp"}
             </button>
             {marcados > 0 && (

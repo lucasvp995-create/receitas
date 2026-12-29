@@ -12,7 +12,7 @@ export default async function EditarReceitaPage({ params }: PageProps<"/receita/
   if (receita.autor_id !== membro.id) redirect(`/receita/${id}`);
 
   return (
-    <div className="bg-papel-claro mx-auto max-w-2xl rounded-2xl border border-borda px-5 py-7 shadow-sm sm:px-10">
+    <div className="argila mx-auto max-w-2xl rounded-[2rem] px-5 py-7 sm:px-10">
       <h1 className="caixa mb-6 text-2xl text-salgado">Editar receita</h1>
       <FormularioReceita membroId={membro.id} receita={receita} />
     </div>

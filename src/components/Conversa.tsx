@@ -37,7 +37,7 @@ export function NovoComentario({ receitaId }: { receitaId: string }) {
       {erro && <p role="alert" className="text-sm text-salgado">{erro}</p>}
       <button
         disabled={!texto.trim() || enviando}
-        className="self-end rounded-full bg-capa px-5 py-2 text-sm font-semibold text-papel hover:bg-capa-escura disabled:opacity-50"
+        className="self-end rounded-full argila-botao bg-capa px-5 py-2 text-sm font-semibold text-papel hover:bg-capa-escura disabled:opacity-50"
       >
         {enviando ? "Enviando…" : "Comentar"}
       </button>

@@ -61,7 +61,7 @@ export function ListaIngredientes({
             {riscados.size ? `${riscados.size} de ${ingredientes.filter((l) => !eSubtitulo(l)).length} separados` : "Toque para marcar o que já separou"}
           </p>
         </div>
-        <div className="flex items-center gap-1 rounded-full border border-borda bg-papel p-1 print:hidden" role="group" aria-label="Ajustar porções">
+        <div className="flex items-center gap-1 rounded-full bg-papel-escuro/70 p-1 shadow-[inset_0_2px_4px_rgb(59_62_84/0.15)] print:hidden" role="group" aria-label="Ajustar porções">
           <button type="button" onClick={() => passo(-1)} disabled={!podeMenos} className={botao} aria-label="Menos">−</button>
           <span className="caixa min-w-28 text-center text-xs" aria-live="polite">{rotulo}</span>
           <button type="button" onClick={() => passo(1)} disabled={!podeMais} className={botao} aria-label="Mais">+</button>
@@ -132,7 +132,7 @@ export function ListaIngredientes({
                 setNaLista(true);
               })
             }
-            className="caixa flex items-center gap-2 rounded-full border border-borda px-4 py-2 text-xs text-tinta-suave hover:border-tinta-suave hover:text-tinta disabled:opacity-50"
+            className="argila argila-botao caixa flex items-center gap-2 rounded-full px-4 py-2 text-xs text-tinta-suave hover:border-tinta-suave hover:text-tinta disabled:opacity-50"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M3 4h2l2.4 11h11l2-8H6.2" strokeLinejoin="round" strokeLinecap="round" />
