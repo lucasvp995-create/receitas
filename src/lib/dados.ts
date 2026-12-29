@@ -61,14 +61,35 @@ export async function receitasRecentes(limite = 6) {
   return (data ?? []) as unknown as ResumoReceita[];
 }
 
-export async function receitasDaSecao(secao: Secao) {
+export type ReceitaDoCapitulo = ResumoReceita & {
+  tipo: string | null;
+  criado_em: string;
+  amassavas: number;
+  // Título, ingredientes etc. em minúsculas sem acento, para a busca por "frango".
+  texto_busca: string;
+};
+
+// O capítulo com o que a navegação precisa. Sem a coluna "tipo" (0010_tipos.sql ainda não
+// rodou), funciona igual e avisa com temTipo = false.
+export async function receitasDoCapitulo(secao: Secao) {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("receitas")
-    .select(CAMPOS_RESUMO)
-    .eq("secao", secao)
-    .order("titulo");
-  return (data ?? []) as unknown as ResumoReceita[];
+  const campos = `${CAMPOS_RESUMO}, criado_em, texto_busca, amassavas(count)`;
+  let temTipo = true;
+  const comTipo = await supabase.from("receitas").select(`${campos}, tipo`).eq("secao", secao);
+  let data: unknown[] | null = comTipo.data;
+  if (comTipo.error) {
+    temTipo = false;
+    const semTipo = await supabase.from("receitas").select(campos).eq("secao", secao);
+    if (semTipo.error) console.error("receitasDoCapitulo", secao, semTipo.error);
+    data = semTipo.data;
+  }
+  type Linha = Omit<ReceitaDoCapitulo, "amassavas" | "tipo"> & { tipo?: string | null; amassavas: { count: number }[] };
+  const receitas = ((data ?? []) as unknown as Linha[]).map(({ amassavas, ...r }) => ({
+    ...r,
+    tipo: r.tipo ?? null,
+    amassavas: amassavas?.[0]?.count ?? 0,
+  })) satisfies ReceitaDoCapitulo[];
+  return { receitas, temTipo };
 }
 
 export async function buscarReceitas(termo: string) {

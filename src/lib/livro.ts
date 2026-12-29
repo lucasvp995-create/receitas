@@ -43,6 +43,8 @@ export type Receita = {
   fonte_url: string | null;
   // Quem criou a receita: um chef, um canal, um livro, a vó. Vazio se não se sabe.
   credito?: string | null;
+  // Massas, Carnes, Bolos... (src/lib/tipos.ts). Vazio até a IA organizar ou se 0010 não rodou.
+  tipo?: string | null;
   origem: keyof typeof ORIGENS;
   autor_id: string;
   criado_em: string;

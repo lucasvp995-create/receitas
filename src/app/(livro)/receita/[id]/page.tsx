@@ -8,6 +8,7 @@ import { BotaoFavorito } from "@/components/BotaoFavorito";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
 import { Celebracao } from "@/components/Celebracao";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
+import { EscolherTipo } from "@/components/EscolherTipo";
 import { IngredientesDaReceita } from "@/components/IngredientesDaReceita";
 import { MudarCapa } from "@/components/MudarCapa";
 import { contarMinhasReceitas, getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
@@ -21,6 +22,7 @@ import {
   SECOES,
   siteDaFonte,
 } from "@/lib/livro";
+import { tipoEfetivo } from "@/lib/tipos";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
 
@@ -155,6 +157,13 @@ export default async function ReceitaPage({ params, searchParams }: PageProps<"/
             </Link>
             {receita.categoria && `  ·  ${receita.categoria}`}
           </p>
+          {"tipo" in receita && (
+            <EscolherTipo
+              receitaId={receita.id}
+              secao={receita.secao}
+              atual={tipoEfetivo(receita.secao, receita.tipo, receita.categoria)}
+            />
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>
               {ORIGENS[receita.origem]}
