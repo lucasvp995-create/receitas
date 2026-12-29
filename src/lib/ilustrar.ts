@@ -154,12 +154,56 @@ export async function escolherCapa(
     const capa = await guardarFotoDoDocumento(supabase, membroId, fotoDoDocumento).catch(() => null);
     if (capa) return capa;
   }
-  if (fotosDoLink.length) {
-    const capa = await guardarCapa(supabase, membroId, fotosDoLink).catch(() => null);
+  // Capa de TikTok e Instagram muitas vezes é um rosto ou um texto: só serve se mostrar o prato.
+  const doLink = fotosDoLink.filter((foto) => !eFotoDeRedeSocial(foto));
+  for (const foto of fotosDoLink.filter(eFotoDeRedeSocial).slice(0, 1)) {
+    if (await mostraOPrato(foto, prato).catch(() => false)) doLink.unshift(foto);
+  }
+  if (doLink.length) {
+    const capa = await guardarCapa(supabase, membroId, doLink).catch(() => null);
     if (capa) return capa;
   }
   return fotoIlustrativa(supabase, membroId, prato).catch((erro) => {
     console.error("foto ilustrativa", erro);
     return null;
   });
+}
+
+// Fotos que vêm do TikTok ou do Instagram (capas de post).
+export function eFotoDeRedeSocial(endereco: string) {
+  try {
+    return /(tiktokcdn|muscdn|cdninstagram|fbcdn)/.test(new URL(endereco).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const Veredito = z.object({ mostra_o_prato: z.boolean() });
+
+// A foto mostra este prato pronto, com clareza? (Haiku, uma fração de centavo.)
+export async function mostraOPrato(endereco: string, prato: Prato): Promise<boolean> {
+  const resposta = await fetch(endereco, { headers: { "User-Agent": AGENTE }, signal: AbortSignal.timeout(10_000) }).catch(
+    () => null,
+  );
+  const tipo = resposta?.headers.get("content-type")?.split(";")[0].trim() ?? "";
+  if (!resposta?.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) return false;
+  const dados = Buffer.from(await resposta.arrayBuffer());
+  if (dados.length > 3_700_000) return false;
+  const veredito = await clienteIa().beta.messages.parse({
+    model: "claude-haiku-5-5",
+    max_tokens: 1000,
+    output_config: { effort: "low", format: betaZodOutputFormat(Veredito) },
+    system:
+      "Você confere a foto de capa de uma receita num livro de receitas de família. mostra_o_prato = true só se a foto mostra o prato pronto com clareza, como capa de livro de receitas (um título pequeno por cima pode). false se mostra principalmente uma pessoa, um texto grande, a receita escrita, uma planilha ou tela, ingredientes crus, ou outro prato.",
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: tipo as "image/jpeg" | "image/png" | "image/webp", data: dados.toString("base64") } },
+          { type: "text", text: `Prato: ${prato.titulo}` },
+        ],
+      },
+    ],
+  });
+  return veredito.parsed_output?.mostra_o_prato === true;
 }
