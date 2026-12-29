@@ -55,7 +55,7 @@ export type Rascunho = Omit<Receita, "id" | "autor_id" | "criado_em" | "autor">;
 export type ResumoReceita = Pick<
   Receita,
   "id" | "titulo" | "secao" | "pais" | "categoria" | "tempo_minutos" | "foto_capa"
->;
+> & { autor?: Pessoa | null };
 
 export const CATEGORIAS = [
   "Entrada",
