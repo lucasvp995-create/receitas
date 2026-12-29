@@ -10,7 +10,16 @@ import { Celebracao } from "@/components/Celebracao";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
 import { IngredientesDaReceita } from "@/components/IngredientesDaReceita";
 import { contarMinhasReceitas, getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
-import { bandeira, DIFICULDADES, formatarTempo, ORIGENS, SECOES, siteDaFonte } from "@/lib/livro";
+import {
+  bandeira,
+  DIFICULDADES,
+  eFotoIlustrativa,
+  fonteDaIlustrativa,
+  formatarTempo,
+  ORIGENS,
+  SECOES,
+  siteDaFonte,
+} from "@/lib/livro";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
 
@@ -66,6 +75,12 @@ export default async function ReceitaPage({ params, searchParams }: PageProps<"/
       {receita.foto_capa && (
         <div className="relative aspect-[16/10] sm:aspect-[16/8]">
           <Image src={receita.foto_capa} alt={receita.titulo} fill priority sizes="(min-width: 896px) 896px, 100vw" className="object-cover" />
+          {eFotoIlustrativa(receita.foto_capa) && (
+            <p className="absolute bottom-3 left-3 max-w-[85%] rounded-full bg-tinta/75 px-3 py-1 text-xs text-papel print:hidden">
+              Foto ilustrativa{fonteDaIlustrativa(receita.foto_capa) ? ` · ${fonteDaIlustrativa(receita.foto_capa)}` : ""}. Fez
+              o prato? Poste a sua foto e ela vira a capa.
+            </p>
+          )}
         </div>
       )}
 

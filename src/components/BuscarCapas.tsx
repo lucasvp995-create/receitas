@@ -1,18 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { buscarCapasQueFaltam } from "@/lib/acoes";
 
-// Para as receitas salvas antes de a importação trazer a foto do prato.
-export function BuscarCapas({ comLink }: { comLink: number }) {
+// Para as receitas salvas sem foto: a foto do link de origem ou uma foto ilustrativa do prato.
+export function BuscarCapas({ semFoto: comLink }: { semFoto: number }) {
   const router = useRouter();
   const [buscando, iniciar] = useTransition();
   const [aviso, setAviso] = useState<string | null>(null);
   // Depois de uma busca, as que sobraram (links sem foto) não pedem de novo.
   const sobraram = useSyncExternalStore(
     () => () => {},
-    () => Number(localStorage.getItem("capas-que-sobraram") ?? -1),
+    () => Number(localStorage.getItem("capas-que-sobraram-2") ?? -1),
     () => Infinity,
   );
   const escondido = comLink <= sobraram;
@@ -38,11 +38,11 @@ export function BuscarCapas({ comLink }: { comLink: number }) {
         return;
       }
       const semFoto = tentadas.length - achadas - bloqueadas;
-      localStorage.setItem("capas-que-sobraram", String(semFoto + bloqueadas));
+      localStorage.setItem("capas-que-sobraram-2", String(semFoto + bloqueadas));
       setAviso(
         [
           achadas ? `Pronto: ${achadas} ${achadas === 1 ? "receita ganhou" : "receitas ganharam"} foto.` : "Nenhuma foto nova.",
-          semFoto > 0 ? `${semFoto} ${semFoto === 1 ? "link não tinha" : "links não tinham"} foto que eu conseguisse pegar.` : "",
+          semFoto > 0 ? `Não achei uma foto boa para ${semFoto === 1 ? "1 receita" : `${semFoto} receitas`}.` : "",
           bloqueadas > 0 ? `${bloqueadas} de outras pessoas precisam do arquivo 0006_capas.sql no Supabase.` : "",
         ]
           .filter(Boolean)
@@ -52,6 +52,17 @@ export function BuscarCapas({ comLink }: { comLink: number }) {
     });
   }
 
+  // Começa sozinha uma vez por visita: ninguém precisa lembrar de tocar no botão.
+  useEffect(() => {
+    if (escondido || sessionStorage.getItem("capas-buscadas")) return;
+    const espera = setTimeout(() => {
+      sessionStorage.setItem("capas-buscadas", "1");
+      buscar();
+    }, 1500);
+    return () => clearTimeout(espera);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [escondido]);
+
   if (escondido && !aviso) return null;
 
   return (
@@ -60,7 +71,7 @@ export function BuscarCapas({ comLink }: { comLink: number }) {
         <span className="font-semibold">
           {comLink} {comLink === 1 ? "receita está" : "receitas estão"} sem foto.
         </span>{" "}
-        <span className="text-tinta-suave">{aviso ?? "Posso buscar a foto no link de onde cada uma veio."}</span>
+        <span className="text-tinta-suave">{aviso ?? "Posso buscar a foto no link de onde cada uma veio ou uma foto ilustrativa do prato."}</span>
       </p>
       <button
         type="button"

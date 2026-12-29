@@ -5,6 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { CATEGORIAS, PAISES, type Rascunho } from "@/lib/livro";
+import { ErroDocumento, eDocx, lerDocx, type ImagemDoc } from "@/lib/documento";
 
 // Lê uma receita de um site, de um vídeo do YouTube, de fotos ou de um texto colado
 // e devolve um rascunho já no formato do livro, em português do Brasil.
@@ -76,6 +77,7 @@ const ReceitaLida = z.object({
   passos: z.array(z.string()),
   dicas: z.string().nullable(),
   credito: z.string().nullable(),
+  foto_do_prato: z.number().int().nullable(),
 });
 
 // Um vídeo pode ensinar várias receitas (um jantar inteiro, "3 molhos", "5 drinks"):
@@ -99,6 +101,7 @@ Regras:
 - Ignore propagandas, comentários de leitores e histórias que não sejam da receita.
 - Mais de uma receita: se a fonte ensina várias receitas completas (um vídeo com entrada, prato e sobremesa, "3 molhos para massa", um post com vários drinks), devolva cada uma como um item separado de "receitas", na ordem em que aparecem, cada uma com seus próprios ingredientes e passos. Uma receita com partes (massa e recheio, bolo e cobertura) é uma receita só. No máximo ${MAXIMO_RECEITAS}.
 - Só conta como receita o que a fonte ensina de fato, com ingredientes e modo de fazer. Ignore pratos só citados, mostrados de passagem ou anunciados para outro vídeo, e ignore partes do vídeo sobre outros assuntos (viagem, conversa, produtos, rotina).
+- foto_do_prato: quando a fonte é um documento com fotos marcadas no texto como [Foto N], o número N da foto que mostra ESTE prato pronto (a que serviria de capa). Use null se nenhuma foto mostra o prato pronto (foto da página escrita, de ingredientes soltos, logotipo) e sempre que a fonte não tiver fotos numeradas.
 - Se a fonte não tiver nenhuma receita, devolva "receitas" vazia.`;
 
 const PEDIDO_QUAL = (qual: string) =>
@@ -513,18 +516,101 @@ async function lerRedeSocial(url: URL): Promise<{ conteudo: Anthropic.Beta.BetaC
   };
 }
 
+// Google Docs e arquivos .docx no Google Drive: baixamos como Word (com as fotos).
+// Só funciona se o documento estiver compartilhado com "Qualquer pessoa com o link".
+function linkDoGoogle(url: URL): string[] | null {
+  const download = (id: string) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+  if (url.hostname === "docs.google.com") {
+    const id = url.pathname.match(/^\/document\/(?:u\/\d+\/)?d\/([\w-]+)/)?.[1];
+    // Um Google Docs exporta como Word; um .docx guardado no Drive (aberto no Docs, "rtpof=true")
+    // só baixa pelo Drive.
+    return id ? [`https://docs.google.com/document/d/${id}/export?format=docx`, download(id)] : null;
+  }
+  if (url.hostname === "drive.google.com") {
+    const id = url.pathname.match(/\/file\/(?:u\/\d+\/)?d\/([\w-]+)/)?.[1] ?? url.searchParams.get("id");
+    return id ? [download(id)] : null;
+  }
+  return null;
+}
+
+const DOC_PRIVADO =
+  "Não consegui abrir esse documento: ele é privado. No Google Docs, toque em Compartilhar e mude o acesso para \"Qualquer pessoa com o link\", ou baixe como Word (.docx) e use a aba Documento.";
+
+async function lerDocDoGoogle(enderecos: string[]) {
+  for (const endereco of enderecos) {
+    const resposta = await fetch(endereco, { redirect: "follow", signal: AbortSignal.timeout(60_000) }).catch(() => null);
+    if (!resposta?.ok) continue;
+    const dados = new Uint8Array(await resposta.arrayBuffer());
+    // Documento privado volta como a página de login do Google, não como .docx.
+    if (!eDocx(dados)) continue;
+    try {
+      return lerDocx(dados);
+    } catch (erro) {
+      if (erro instanceof ErroDocumento) throw new ErroImportacao(erro.message);
+      throw erro;
+    }
+  }
+  throw new ErroImportacao(DOC_PRIVADO);
+}
+
+// Uma foto do documento como a IA recebe: até ~3,7 MB (o limite da API é 5 MB em base64).
+export type FotoDoc = { data: string; media_type: ImagemDoc["tipo"] } | null;
+
+function fotosParaIa(imagens: ImagemDoc[]): FotoDoc[] {
+  return imagens.map((imagem) =>
+    imagem.dados.length > 3_700_000 ? null : { data: Buffer.from(imagem.dados).toString("base64"), media_type: imagem.tipo },
+  );
+}
+
+function conteudoDoDocumento(nome: string, texto: string, fotos: FotoDoc[]): Anthropic.Beta.BetaContentBlockParam[] {
+  const blocos: Anthropic.Beta.BetaContentBlockParam[] = [];
+  fotos.forEach((foto, indice) => {
+    if (!foto) return;
+    blocos.push({ type: "text", text: `[Foto ${indice + 1}]` });
+    blocos.push({ type: "image", source: { type: "base64", ...foto } });
+  });
+  blocos.push({
+    type: "text",
+    text: `Documento${nome ? ` "${nome}"` : ""} com a receita. As fotos acima aparecem no texto como [Foto N], no lugar onde estão no documento. Se uma foto tiver a receita escrita, leia também.\n\n${texto.slice(0, LIMITE_TEXTO)}`,
+  });
+  return blocos;
+}
+
 export type Entrada =
   | { tipo: "link"; url: string; qual?: string }
   | { tipo: "fotos"; imagens: string[] }
+  // Um .docx aberto no celular: o texto com [Foto N] e as fotos em JPEG base64 ("" se não abriu).
+  | { tipo: "documento"; nome: string; texto: string; imagens: string[] }
   | { tipo: "texto"; texto: string };
 
 // "fotos" são endereços de fotos do prato na fonte, da melhor para a pior, para a capa.
-export async function lerReceita(entrada: Entrada): Promise<{ rascunhos: Rascunho[]; fotos: string[] }> {
+// Num documento, "fotosDoc" são as fotos que estavam nele e "fotoDoPrato" diz, para cada
+// receita, qual delas mostra o prato (índice em fotosDoc), ou null.
+export type Lida = { rascunhos: Rascunho[]; fotos: string[]; fotosDoc: FotoDoc[]; fotoDoPrato: (number | null)[] };
+
+export async function lerReceita(entrada: Entrada): Promise<Lida> {
   let conteudo: Anthropic.Beta.BetaContentBlockParam[];
   let fonte: string | null = null;
   let fotos: string[] = [];
+  let fotosDoc: FotoDoc[] = [];
 
-  if (entrada.tipo === "link") {
+  const doGoogle = entrada.tipo === "link" ? linkDoGoogle(verificarLink(entrada.url)) : null;
+
+  if (entrada.tipo === "link" && doGoogle) {
+    fonte = verificarLink(entrada.url).toString();
+    const lido = await lerDocDoGoogle(doGoogle);
+    fotosDoc = fotosParaIa(lido.imagens);
+    conteudo = conteudoDoDocumento("", lido.texto, fotosDoc);
+  } else if (entrada.tipo === "documento") {
+    const texto = entrada.texto.trim();
+    fotosDoc = entrada.imagens
+      .slice(0, 8)
+      .map((dados) => (dados && dados.length < 5_000_000 ? { data: dados, media_type: "image/jpeg" as const } : null));
+    if (texto.length < 20 && !fotosDoc.some(Boolean)) {
+      throw new ErroImportacao("Esse documento não tem uma receita que eu consiga ler.");
+    }
+    conteudo = conteudoDoDocumento(entrada.nome, texto, fotosDoc);
+  } else if (entrada.tipo === "link") {
     const url = verificarLink(entrada.url);
     fonte = url.toString();
     if (eRedeSocial(url)) {
@@ -606,7 +692,11 @@ export async function lerReceita(entrada: Entrada): Promise<{ rascunhos: Rascunh
     credito: lida.credito?.trim().slice(0, 120) || null,
     origem: "importada",
   }));
-  return { rascunhos, fotos };
+  const fotoDoPrato = lidas.map((lida) => {
+    const indice = (lida.foto_do_prato ?? 0) - 1;
+    return indice >= 0 && fotosDoc[indice] ? indice : null;
+  });
+  return { rascunhos, fotos, fotosDoc, fotoDoPrato };
 }
 
 // Só as fotos de um link, sem ler a receita: para receitas antigas que ficaram sem foto.
@@ -632,7 +722,7 @@ export async function fotosDoLink(endereco: string): Promise<string[]> {
 
 // Copia a foto do prato para o nosso Storage: links do Instagram e do TikTok expiram,
 // e a página de origem pode sair do ar. Sem foto boa, a receita fica sem capa, como antes.
-export async function guardarCapa(supabase: SupabaseClient, membroId: string, fotos: string[]) {
+export async function guardarCapa(supabase: SupabaseClient, membroId: string, fotos: string[], prefixo = "") {
   for (const endereco of fotos.slice(0, 4)) {
     let url: URL;
     try {
@@ -649,7 +739,7 @@ export async function guardarCapa(supabase: SupabaseClient, membroId: string, fo
     const dados = await resposta.arrayBuffer().catch(() => null);
     // Muito pequena é ícone ou miniatura vazia; muito grande não vale guardar.
     if (!dados || dados.byteLength < 8_000 || dados.byteLength > 8_000_000) continue;
-    const caminho = `${membroId}/${crypto.randomUUID()}.${extensao}`;
+    const caminho = `${membroId}/${prefixo}${crypto.randomUUID()}.${extensao}`;
     const { error } = await supabase.storage.from("fotos").upload(caminho, dados, { contentType: tipo });
     if (error) {
       console.error("guardar capa", error);
@@ -658,4 +748,18 @@ export async function guardarCapa(supabase: SupabaseClient, membroId: string, fo
     return supabase.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;
   }
   return null;
+}
+
+// Guarda no Storage uma foto que veio de dentro de um documento.
+export async function guardarFotoDoDocumento(supabase: SupabaseClient, membroId: string, foto: NonNullable<FotoDoc>) {
+  const extensao = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[foto.media_type];
+  const caminho = `${membroId}/${crypto.randomUUID()}.${extensao}`;
+  const { error } = await supabase.storage
+    .from("fotos")
+    .upload(caminho, Buffer.from(foto.data, "base64"), { contentType: foto.media_type });
+  if (error) {
+    console.error("guardar foto do documento", error);
+    return null;
+  }
+  return supabase.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;
 }

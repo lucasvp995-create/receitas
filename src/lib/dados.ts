@@ -44,12 +44,11 @@ export async function contarPorSecao() {
   return contagem;
 }
 
-// Receitas sem foto: as que têm link de origem podem ganhar a foto de lá.
+// Receitas sem foto: ganham a foto do link de origem ou uma foto ilustrativa.
 export async function capasQueFaltam() {
   const supabase = await createClient();
-  const { data } = await supabase.from("receitas").select("fonte_url").is("foto_capa", null);
-  const comLink = (data ?? []).filter((receita) => receita.fonte_url).length;
-  return { comLink, semLink: (data?.length ?? 0) - comLink };
+  const { count } = await supabase.from("receitas").select("id", { count: "exact", head: true }).is("foto_capa", null);
+  return count ?? 0;
 }
 
 export async function receitasRecentes(limite = 6) {

@@ -2,7 +2,7 @@ const LADO_MAXIMO = 1600;
 
 // Fotos de celular têm vários MB: reduzimos no aparelho antes de enviar.
 // Com "quadrada", corta o centro (para avatares).
-export async function reduzirFoto(arquivo: File, lado = LADO_MAXIMO, quadrada = false): Promise<Blob> {
+export async function reduzirFoto(arquivo: Blob, lado = LADO_MAXIMO, quadrada = false): Promise<Blob> {
   const bitmap = await createImageBitmap(arquivo);
   const recorte = quadrada ? Math.min(bitmap.width, bitmap.height) : null;
   const largura = recorte ?? bitmap.width;

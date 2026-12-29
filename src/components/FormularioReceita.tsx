@@ -6,6 +6,7 @@ import { criarReceita, editarReceita, type DadosReceita } from "@/lib/acoes";
 import {
   CATEGORIAS,
   DIFICULDADES,
+  eFotoIlustrativa,
   eSubtitulo,
   formatarTempo,
   PAISES,
@@ -46,6 +47,8 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
   const [secao, setSecao] = useState<Secao>(inicial?.secao ?? secaoInicial ?? "salgado");
   const [foto, setFoto] = useState<File | null>(null);
   const [previa, setPrevia] = useState<string | null>(inicial?.foto_capa ?? null);
+  // Tirou a foto de propósito: ao guardar, não pomos uma foto ilustrativa no lugar.
+  const [semFoto, setSemFoto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
   const [tempo, setTempo] = useState(inicial?.tempo_minutos ? String(inicial.tempo_minutos) : "");
@@ -85,6 +88,7 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
   function removerFoto() {
     setFoto(null);
     setPrevia(null);
+    setSemFoto(true);
   }
 
   function enviar(evento: React.FormEvent<HTMLFormElement>) {
@@ -126,6 +130,7 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
         credito: campo("credito"),
         foto_capa: fotoCapa,
         origem: rascunho?.origem,
+        buscar_foto: !semFoto,
       };
       const resultado = receita ? await editarReceita(receita.id, dados) : await criarReceita(dados);
       if (resultado?.erro) setErro(resultado.erro);
@@ -317,12 +322,27 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
             <div className="relative h-32 w-44 overflow-hidden rounded-lg border border-borda">
               <Image src={previa} alt="Prévia da foto" fill sizes="176px" className="object-cover" unoptimized />
             </div>
-            <button type="button" onClick={removerFoto} className="text-sm text-salgado underline">Remover foto</button>
+            <div className="space-y-2">
+              {!foto && eFotoIlustrativa(previa) && (
+                <p className="max-w-56 text-sm text-tinta-suave">
+                  Foto ilustrativa, achada na internet. Troque por uma sua quando quiser.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <label className="cursor-pointer text-sm font-semibold text-tinta underline">
+                  Trocar foto
+                  <input type="file" accept="image/*" onChange={escolherFoto} className="sr-only" />
+                </label>
+                <button type="button" onClick={removerFoto} className="text-sm text-salgado underline">Remover foto</button>
+              </div>
+            </div>
           </div>
         ) : (
           <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-borda bg-papel-claro px-4 py-8 text-center text-tinta-suave hover:border-tinta-suave">
             <span className="font-semibold text-tinta">Escolher ou tirar uma foto</span>
-            <span className="text-sm">JPG, PNG ou HEIC do celular</span>
+            <span className="text-sm">
+              {receita || semFoto ? "JPG, PNG ou HEIC do celular" : "Sem foto, o livro põe uma foto ilustrativa do prato"}
+            </span>
             <input type="file" accept="image/*" onChange={escolherFoto} className="sr-only" />
           </label>
         )}

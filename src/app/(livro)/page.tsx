@@ -78,9 +78,9 @@ export default async function IndicePage() {
 
       <section aria-labelledby="recentes">
         <Subtitulo id="recentes">Adicionadas recentemente</Subtitulo>
-        {semCapa.comLink > 0 && (
+        {semCapa > 0 && (
           <div className="mb-4">
-            <BuscarCapas comLink={semCapa.comLink} />
+            <BuscarCapas semFoto={semCapa} />
           </div>
         )}
         {recentes.length > 0 ? (
