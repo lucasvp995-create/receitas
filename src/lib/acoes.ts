@@ -8,6 +8,7 @@ import { eIlustracao } from "@/components/Ilustracoes";
 import { eAvatarFamilia } from "@/components/AvataresFamilia";
 import { ErroImportacao, fotosDoLink, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
+import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
 import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
 
 export type DadosReceita = {
@@ -210,6 +211,50 @@ export async function pedirSugestoes(pedido: string, secao: string): Promise<Res
     console.error("sugerir receitas", erro);
     const mensagem = mensagemDaIa(erro);
     return { erro: mensagem.startsWith("Algo deu errado") ? "Não consegui pensar em sugestões agora. Tente de novo." : mensagem };
+  }
+}
+
+export type ResultadoTrocar = { trocas: OpcaoTroca[] } | { erro: string };
+
+// Sugestões para trocar um ingrediente. A troca escolhida vale só para quem está
+// cozinhando (fica na tela); a receita da família não muda. Respostas já dadas ficam
+// guardadas em "trocas" e voltam de graça para quem pedir a mesma troca depois.
+export async function trocarIngrediente(receitaId: string, indice: number): Promise<ResultadoTrocar> {
+  await getMembro();
+  const supabase = await createClient();
+  const { data: receita } = await supabase
+    .from("receitas")
+    .select("titulo, ingredientes, passos")
+    .eq("id", receitaId)
+    .maybeSingle();
+  const linha = receita?.ingredientes?.[indice] as string | undefined;
+  if (!receita || !linha) return { erro: "Não achei esse ingrediente na receita." };
+
+  // Sem o 0007_trocas.sql rodado, a tabela não existe: seguimos sem guardar.
+  const { data: guardada } = await supabase
+    .from("trocas")
+    .select("opcoes")
+    .eq("receita_id", receitaId)
+    .eq("ingrediente", linha)
+    .maybeSingle();
+  if (Array.isArray(guardada?.opcoes)) return { trocas: guardada.opcoes as OpcaoTroca[] };
+
+  try {
+    const trocas = await sugerirTrocas({
+      titulo: receita.titulo,
+      ingredientes: receita.ingredientes,
+      passos: receita.passos,
+      linha,
+    });
+    if (trocas.length) {
+      await supabase.from("trocas").insert({ receita_id: receitaId, ingrediente: linha, opcoes: trocas });
+    }
+    return { trocas };
+  } catch (erro) {
+    if (erro instanceof ErroImportacao) return { erro: erro.message };
+    console.error("trocar ingrediente", erro);
+    const mensagem = mensagemDaIa(erro);
+    return { erro: mensagem.startsWith("Algo deu errado") ? "Não consegui pensar em trocas agora. Tente de novo." : mensagem };
   }
 }
 
