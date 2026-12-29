@@ -178,3 +178,17 @@ export type ItemCompra = {
   receita_titulo: string | null;
   feito: boolean;
 };
+
+// Fotos ilustrativas: achadas na internet para a receita que ficou sem foto (lib/ilustrar.ts).
+export const MARCA_ILUSTRATIVA = "/ilustrativa-";
+
+export function eFotoIlustrativa(foto: string | null | undefined) {
+  return Boolean(foto?.includes(MARCA_ILUSTRATIVA));
+}
+
+// "…/ilustrativa-pexels-<uuid>.jpg" -> "Pexels"
+export function fonteDaIlustrativa(foto: string | null | undefined) {
+  const fonte = foto?.match(/\/ilustrativa-([a-z]+)-/)?.[1];
+  return fonte === "pexels" ? "Pexels" : fonte === "wikimedia" ? "Wikimedia Commons" : null;
+}
+

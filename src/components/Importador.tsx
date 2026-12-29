@@ -5,12 +5,14 @@ import { useState, useTransition } from "react";
 import { FormularioReceita } from "@/components/FormularioReceita";
 import { importarReceita } from "@/lib/acoes";
 import { emBase64, reduzirFoto } from "@/lib/fotos";
+import { ErroDocumento, lerDocx } from "@/lib/documento";
 import type { Entrada } from "@/lib/importar";
 import type { Rascunho } from "@/lib/livro";
 
 const MODOS = {
   link: "Link",
   fotos: "Foto",
+  documento: "Documento",
   texto: "Texto",
 } as const;
 type Modo = keyof typeof MODOS;
@@ -22,6 +24,7 @@ export function Importador({ membroId }: { membroId: string }) {
   const [link, setLink] = useState("");
   const [texto, setTexto] = useState("");
   const [fotos, setFotos] = useState<{ arquivo: File; previa: string }[]>([]);
+  const [documento, setDocumento] = useState<File | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [qual, setQual] = useState("");
   // Tudo o que a IA achou no link (às vezes várias receitas) e a que a pessoa escolheu conferir.
@@ -43,7 +46,18 @@ export function Importador({ membroId }: { membroId: string }) {
     setErro(null);
     iniciar(async () => {
       let entrada: Entrada;
-      if (modo === "fotos") {
+      if (modo === "documento" && documento) {
+        try {
+          entrada = await lerDocumento(documento);
+        } catch (falha) {
+          setErro(
+            falha instanceof ErroDocumento
+              ? falha.message
+              : "Não consegui abrir esse documento. No Google Docs, use Arquivo › Baixar › Microsoft Word (.docx), ou cole o texto na aba Texto.",
+          );
+          return;
+        }
+      } else if (modo === "fotos") {
         try {
           const imagens = await Promise.all(fotos.map(async ({ arquivo }) => emBase64(await reduzirFoto(arquivo))));
           entrada = { tipo: "fotos", imagens };
@@ -101,17 +115,23 @@ export function Importador({ membroId }: { membroId: string }) {
   }
 
   const pronto =
-    modo === "link" ? link.trim().length > 8 : modo === "fotos" ? fotos.length > 0 : texto.trim().length > 20;
+    modo === "link"
+      ? link.trim().length > 8
+      : modo === "fotos"
+        ? fotos.length > 0
+        : modo === "documento"
+          ? documento !== null
+          : texto.trim().length > 20;
 
   return (
     <form onSubmit={ler}>
       <h1 className="caixa text-2xl text-salgado">Importar receita</h1>
       <p className="mt-2 text-tinta-suave">
-        Traga uma receita de um site, de um vídeo ou de uma foto. A IA escreve em português, no jeito do livro, e você
+        Traga uma receita de um site, de um vídeo, de uma foto ou de um documento. A IA escreve em português, no jeito do livro, e você
         revisa antes de guardar.
       </p>
 
-      <div role="tablist" className="mt-6 grid grid-cols-3 gap-1 rounded-full bg-papel-escuro/70 p-1 shadow-[inset_0_2px_4px_rgb(59_62_84/0.15)]">
+      <div role="tablist" className="mt-6 grid grid-cols-4 gap-1 rounded-full bg-papel-escuro/70 p-1 shadow-[inset_0_2px_4px_rgb(59_62_84/0.15)]">
         {(Object.keys(MODOS) as Modo[]).map((opcao) => (
           <button
             key={opcao}
@@ -197,6 +217,30 @@ export function Importador({ membroId }: { membroId: string }) {
           </>
         )}
 
+        {modo === "documento" && (
+          <>
+            <span className="mb-1.5 block text-sm font-semibold">Documento da receita</span>
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-borda bg-papel-claro px-4 py-8 text-center text-tinta-suave hover:border-tinta-suave">
+              <span className="font-semibold text-tinta">{documento ? documento.name : "Escolher um documento"}</span>
+              <span className="text-sm">{documento ? "Toque para trocar" : "Do Google Drive, do Word ou do celular (.docx)"}</span>
+              <input
+                type="file"
+                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(evento) => {
+                  setDocumento(evento.target.files?.[0] ?? null);
+                  setErro(null);
+                  evento.target.value = "";
+                }}
+                className="sr-only"
+              />
+            </label>
+            <p className="mt-2 text-sm text-tinta-suave">
+              A IA lê o texto e as fotos do documento, e a foto do prato vira a capa. Um Google Docs também pode ir
+              pela aba Link, se estiver compartilhado com &ldquo;Qualquer pessoa com o link&rdquo;.
+            </p>
+          </>
+        )}
+
         {modo === "texto" && (
           <>
             <label htmlFor="texto" className="mb-1.5 block text-sm font-semibold">Texto da receita</label>
@@ -230,6 +274,23 @@ export function Importador({ membroId }: { membroId: string }) {
       </div>
     </form>
   );
+}
+
+// O documento é aberto no próprio celular: só o texto e as fotos (já reduzidas) vão para o servidor.
+async function lerDocumento(arquivo: File): Promise<Entrada> {
+  if (/\.(doc|odt|pages|pdf)$/i.test(arquivo.name)) {
+    throw new ErroDocumento(
+      "Só consigo ler documentos .docx. No Word ou no Google Docs, salve como Microsoft Word (.docx) e tente de novo.",
+    );
+  }
+  const lido = lerDocx(new Uint8Array(await arquivo.arrayBuffer()));
+  const imagens: string[] = [];
+  for (const imagem of lido.imagens) {
+    const foto = await reduzirFoto(new Blob([imagem.dados as BlobPart], { type: imagem.tipo })).catch(() => null);
+    // Uma foto que o celular não abre entra como "faltando" para a numeração continuar certa.
+    imagens.push(foto ? await emBase64(foto) : "");
+  }
+  return { tipo: "documento", nome: arquivo.name.slice(0, 200), texto: lido.texto, imagens };
 }
 
 const SECOES = { salgado: "Salgado", doce: "Doce", bebidas: "Bebida" } as const;

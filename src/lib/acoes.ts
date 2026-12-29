@@ -7,10 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { eIlustracao } from "@/components/Ilustracoes";
 import { eAvatarFamilia } from "@/components/AvataresFamilia";
 import { ErroImportacao, fotosDoLink, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
+import { escolherCapa, fotoIlustrativa } from "@/lib/ilustrar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
 import { eRegiao } from "@/lib/regiao";
-import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
+import { DIFICULDADES, eFotoIlustrativa, eSecao, type Rascunho } from "@/lib/livro";
 
 export type DadosReceita = {
   titulo: string;
@@ -28,6 +29,8 @@ export type DadosReceita = {
   credito: string;
   foto_capa: string | null;
   origem?: string;
+  // false quando a pessoa tirou a foto de propósito: aí não pomos uma ilustrativa.
+  buscar_foto?: boolean;
 };
 
 export type ResultadoSalvar = { erro: string } | undefined;
@@ -104,6 +107,18 @@ export async function criarReceita(dados: DadosReceita): Promise<ResultadoSalvar
   if ("erro" in validado) return { erro: validado.erro };
 
   const supabase = await createClient();
+  // Receita sem foto ganha uma foto ilustrativa do prato (a família troca depois postando a sua).
+  if (!validado.receita.foto_capa && dados.buscar_foto !== false) {
+    validado.receita.foto_capa = await fotoIlustrativa(supabase, membro.id, {
+      titulo: validado.receita.titulo as string,
+      descricao: validado.receita.descricao as string | null,
+      pais: validado.receita.pais as string,
+      ingredientes: validado.receita.ingredientes as string[],
+    }).catch((erro) => {
+      console.error("foto ilustrativa", erro);
+      return null;
+    });
+  }
   const nova = {
     ...validado.receita,
     autor_id: membro.id,
@@ -140,11 +155,23 @@ export type ResultadoImportar = { erro: string } | { rascunhos: Rascunho[] };
 export async function importarReceita(entrada: Entrada): Promise<ResultadoImportar> {
   const membro = await getMembro();
   try {
-    const { rascunhos, fotos } = await lerReceita(entrada);
-    // A foto do prato vem junto; quem confere pode trocar ou tirar antes de salvar.
-    // Com várias receitas no mesmo vídeo, todas começam com a mesma capa.
-    const capa = fotos.length ? await guardarCapa(await createClient(), membro.id, fotos).catch(() => null) : null;
-    return { rascunhos: rascunhos.map((rascunho) => ({ ...rascunho, foto_capa: capa })) };
+    const { rascunhos, fotos, fotosDoc, fotoDoPrato } = await lerReceita(entrada);
+    const supabase = await createClient();
+    // A foto do prato vem junto: a do documento, a do link ou, sem nenhuma, uma ilustrativa.
+    // Quem confere pode trocar ou tirar antes de salvar. Com várias receitas na mesma fonte,
+    // cada uma fica com a sua foto do documento; a foto do link é a mesma para todas.
+    const doLink = fotos.length ? await guardarCapa(supabase, membro.id, fotos).catch(() => null) : null;
+    const comFoto = await Promise.all(
+      rascunhos.map(async (rascunho, indice) => {
+        const daFoto = fotoDoPrato[indice];
+        const capa =
+          daFoto !== null
+            ? await escolherCapa(supabase, membro.id, rascunho, { fotoDoDocumento: fotosDoc[daFoto] })
+            : (doLink ?? (await escolherCapa(supabase, membro.id, rascunho)));
+        return { ...rascunho, foto_capa: capa };
+      }),
+    );
+    return { rascunhos: comFoto };
   } catch (erro) {
     if (erro instanceof ErroImportacao) return { erro: erro.message };
     console.error("importar receita", erro);
@@ -154,16 +181,16 @@ export async function importarReceita(entrada: Entrada): Promise<ResultadoImport
 
 export type ResultadoCapas = { tentadas: string[]; achadas: number; bloqueadas: number; restam: boolean };
 
-// Põe a foto do link original nas receitas salvas sem foto, poucas por vez (quem chama
-// repete, mandando as já tentadas em "pular"). Nunca troca uma foto que já existe.
+// Põe foto nas receitas salvas sem foto, poucas por vez (quem chama repete, mandando as
+// já tentadas em "pular"): a foto do link original ou, sem ela, uma foto ilustrativa.
+// Nunca troca uma foto que já existe.
 export async function buscarCapasQueFaltam(pular: string[]): Promise<ResultadoCapas> {
   const membro = await getMembro();
   const supabase = await createClient();
   const { data } = await supabase
     .from("receitas")
-    .select("id, fonte_url, autor_id")
+    .select("id, titulo, descricao, pais, ingredientes, fonte_url, autor_id")
     .is("foto_capa", null)
-    .not("fonte_url", "is", null)
     .order("criado_em", { ascending: false })
     .limit(pular.length + 6);
   const fila = (data ?? []).filter((receita) => !pular.includes(receita.id)).slice(0, 6);
@@ -181,8 +208,8 @@ export async function buscarCapasQueFaltam(pular: string[]): Promise<ResultadoCa
         bloqueadas++;
         return;
       }
-      const fotos = await fotosDoLink(receita.fonte_url!).catch(() => []);
-      const capa = fotos.length ? await guardarCapa(supabase, membro.id, fotos).catch(() => null) : null;
+      const fotos = receita.fonte_url ? await fotosDoLink(receita.fonte_url).catch(() => []) : [];
+      const capa = await escolherCapa(supabase, membro.id, receita, { fotosDoLink: fotos });
       if (!capa) return;
       const { data: posta } = temFuncao
         ? await supabase.rpc("por_capa", { receita: receita.id, foto: capa })
@@ -297,6 +324,14 @@ export async function postarVersao(receitaId: string, fotoUrl: string, recado: s
     recado: recado.trim().slice(0, 1000) || null,
   });
   if (error) return { erro: "Não consegui postar. Tente de novo." };
+  // A primeira foto da família no lugar da foto ilustrativa (ou de nenhuma): precisa do 0008_capa_da_familia.sql.
+  const { data: receita } = await supabase.from("receitas").select("foto_capa, autor_id").eq("id", receitaId).maybeSingle();
+  if (receita && (!receita.foto_capa || eFotoIlustrativa(receita.foto_capa))) {
+    const { error: semFuncao } = await supabase.rpc("capa_da_familia", { receita: receitaId, foto: fotoUrl });
+    if (semFuncao && receita.autor_id === membro.id) {
+      await supabase.from("receitas").update({ foto_capa: fotoUrl }).eq("id", receitaId);
+    }
+  }
   revalidatePath("/", "layout");
 }
 
@@ -305,7 +340,9 @@ export async function apagarVersao(receitaId: string, versaoId: string, fotoUrl:
   const supabase = await createClient();
   const { data } = await supabase.from("versoes").delete().eq("id", versaoId).eq("autor_id", membro.id).select("id");
   const caminho = fotoUrl.split("/storage/v1/object/public/fotos/")[1];
-  if (data?.length && caminho) await supabase.storage.from("fotos").remove([caminho]);
+  // Se a foto virou a capa da receita, o arquivo fica: a capa continua.
+  const { data: eCapa } = await supabase.from("receitas").select("id").eq("foto_capa", fotoUrl).limit(1);
+  if (data?.length && caminho && !eCapa?.length) await supabase.storage.from("fotos").remove([caminho]);
   revalidatePath("/", "layout");
   revalidatePath(`/receita/${receitaId}`);
 }
