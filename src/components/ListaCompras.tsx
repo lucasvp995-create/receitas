@@ -56,6 +56,24 @@ export function ListaCompras({ itens }: { itens: ItemCompra[] }) {
         </div>
       ) : (
         <>
+          <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-borda pb-5">
+            <button type="button" onClick={copiar} className="rounded-full argila-botao bg-capa px-4 py-2 text-sm font-semibold text-papel hover:bg-capa-escura">
+              {copiado ? "Copiada!" : "Copiar para o WhatsApp"}
+            </button>
+            {marcados > 0 && (
+              <button type="button" onClick={() => iniciar(() => limparCompras(true))} className="rounded-full px-4 py-2 text-sm text-tinta-suave hover:bg-papel-escuro">
+                Tirar os marcados ({marcados})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => confirm("Esvaziar a lista inteira?") && iniciar(() => limparCompras(false))}
+              className="rounded-full px-4 py-2 text-sm text-salgado hover:bg-salgado/10"
+            >
+              Esvaziar lista
+            </button>
+          </div>
+
           <div className="space-y-6">
             {[...grupos.entries()].map(([titulo, doGrupo]) => {
               const receitaId = doGrupo[0].receita_id;
@@ -89,23 +107,6 @@ export function ListaCompras({ itens }: { itens: ItemCompra[] }) {
             })}
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-2 border-t border-borda pt-5">
-            <button type="button" onClick={copiar} className="rounded-full argila-botao bg-capa px-4 py-2 text-sm font-semibold text-papel hover:bg-capa-escura">
-              {copiado ? "Copiada!" : "Copiar para o WhatsApp"}
-            </button>
-            {marcados > 0 && (
-              <button type="button" onClick={() => iniciar(() => limparCompras(true))} className="rounded-full px-4 py-2 text-sm text-tinta-suave hover:bg-papel-escuro">
-                Tirar os marcados ({marcados})
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => confirm("Esvaziar a lista inteira?") && iniciar(() => limparCompras(false))}
-              className="rounded-full px-4 py-2 text-sm text-salgado hover:bg-salgado/10"
-            >
-              Esvaziar lista
-            </button>
-          </div>
         </>
       )}
     </>
