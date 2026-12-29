@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getMembro, gostoDaFamilia } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 import { eIlustracao } from "@/components/Ilustracoes";
-import { ErroImportacao, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
+import { ErroImportacao, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
 
@@ -135,9 +135,12 @@ export async function editarReceita(id: string, dados: DadosReceita): Promise<Re
 export type ResultadoImportar = { erro: string } | { rascunho: Rascunho };
 
 export async function importarReceita(entrada: Entrada): Promise<ResultadoImportar> {
-  await getMembro();
+  const membro = await getMembro();
   try {
-    return { rascunho: await lerReceita(entrada) };
+    const { rascunho, fotos } = await lerReceita(entrada);
+    // A foto do prato vem junto; quem confere pode trocar ou tirar antes de salvar.
+    const capa = fotos.length ? await guardarCapa(await createClient(), membro.id, fotos).catch(() => null) : null;
+    return { rascunho: { ...rascunho, foto_capa: capa } };
   } catch (erro) {
     if (erro instanceof ErroImportacao) return { erro: erro.message };
     console.error("importar receita", erro);

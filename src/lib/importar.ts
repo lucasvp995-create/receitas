@@ -2,6 +2,7 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { CATEGORIAS, PAISES, type Rascunho } from "@/lib/livro";
 
@@ -16,6 +17,9 @@ const NAVEGADOR = {
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
   "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
 };
+
+// O que se leu de um link: o texto para a IA e fotos do prato para a capa.
+type Lido = { texto: string; fotos: string[] };
 
 export class ErroImportacao extends Error {}
 
@@ -111,6 +115,49 @@ function textoDoHtml(html: string) {
 function receitaEstruturada(html: string) {
   const blocos = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)];
   return blocos.map((bloco) => bloco[1].trim()).filter((json) => /"Recipe"/.test(json));
+}
+
+// A foto do prato que a página publica: a "image" da receita no JSON-LD, ou a og:image.
+function fotoDoJson(valor: unknown): string | null {
+  if (!valor) return null;
+  if (typeof valor === "string") return valor;
+  if (Array.isArray(valor)) {
+    for (const item of valor) {
+      const foto = fotoDoJson(item);
+      if (foto) return foto;
+    }
+    return null;
+  }
+  if (typeof valor === "object" && "url" in valor) return fotoDoJson((valor as { url: unknown }).url);
+  return null;
+}
+
+function receitasDoJson(valor: unknown): Record<string, unknown>[] {
+  if (Array.isArray(valor)) return valor.flatMap(receitasDoJson);
+  if (!valor || typeof valor !== "object") return [];
+  const objeto = valor as Record<string, unknown>;
+  const tipo = objeto["@type"];
+  const eReceita = tipo === "Recipe" || (Array.isArray(tipo) && tipo.includes("Recipe"));
+  return [...(eReceita ? [objeto] : []), ...receitasDoJson(objeto["@graph"])];
+}
+
+function fotoDaPagina(html: string, base: URL): string | null {
+  let foto: string | null = null;
+  for (const json of receitaEstruturada(html)) {
+    try {
+      foto = receitasDoJson(JSON.parse(json)).map((receita) => fotoDoJson(receita.image)).find(Boolean) ?? null;
+    } catch {
+      continue;
+    }
+    if (foto) break;
+  }
+  foto ??= meta(html, "og:image") ?? meta(html, "twitter:image");
+  if (!foto) return null;
+  try {
+    return new URL(foto, base).toString();
+  } catch {
+    return null;
+  }
 }
 
 function verificarLink(texto: string) {
@@ -270,10 +317,12 @@ function linksDaDescricao(descricao: string) {
   return links.sort((a, b) => Number(/recipe|receita|post/i.test(b.pathname)) - Number(/recipe|receita|post/i.test(a.pathname)));
 }
 
-async function receitaDosLinks(descricao: string) {
+async function receitaDosLinks(descricao: string): Promise<Lido | null> {
   for (const url of linksDaDescricao(descricao).slice(0, 3)) {
-    const texto = await lerSite(url).catch(() => null);
-    if (texto && /JSON-LD|ingredient|ingrediente/i.test(texto)) return `Página da receita linkada na descrição (${url}):\n${texto}`;
+    const pagina = await lerSite(url).catch(() => null);
+    if (pagina && /JSON-LD|ingredient|ingrediente/i.test(pagina.texto)) {
+      return { texto: `Página da receita linkada na descrição (${url}):\n${pagina.texto}`, fotos: pagina.fotos };
+    }
   }
   return null;
 }
@@ -317,7 +366,7 @@ async function transcricao(url: string): Promise<string | null> {
 }
 
 // Do vídeo usamos o título, a descrição (onde muita gente escreve a receita) e as legendas.
-async function lerYoutube(url: URL) {
+async function lerYoutube(url: URL): Promise<Lido> {
   const id = idDoVideo(url);
   if (!id) throw new ErroImportacao("Não reconheci esse link do YouTube. Copie o link pelo botão Compartilhar do vídeo.");
   const [resultadoApi, pagina] = await Promise.all([videoPelaApi(id), videoPelaPagina(id)]);
@@ -343,31 +392,39 @@ async function lerYoutube(url: URL) {
       "Esse vídeo não tem descrição escrita e não consegui ouvir o que é falado nele. Cole o texto ou mande um print.",
     );
   }
-  return [
-    video ? `Vídeo do YouTube: ${video.titulo}` : "Vídeo do YouTube",
-    video ? `Canal: ${video.canal}` : "",
-    descricao ? `Descrição do vídeo:\n${descricao}` : "",
-    video?.legendas ? `Legendas do vídeo (${video.idioma}):\n${video.legendas}` : "",
-    linkada ?? "",
-    falada ? `Transcrição do que é falado no vídeo:\n${falada}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  return {
+    texto: [
+      video ? `Vídeo do YouTube: ${video.titulo}` : "Vídeo do YouTube",
+      video ? `Canal: ${video.canal}` : "",
+      descricao ? `Descrição do vídeo:\n${descricao}` : "",
+      video?.legendas ? `Legendas do vídeo (${video.idioma}):\n${video.legendas}` : "",
+      linkada?.texto ?? "",
+      falada ? `Transcrição do que é falado no vídeo:\n${falada}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    // A miniatura do vídeo em alta (nem todo vídeo tem), a comum, ou a foto da página linkada.
+    fotos: [`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, ...(linkada?.fotos ?? [])],
+  };
 }
 
-async function lerSite(url: URL) {
+async function lerSite(url: URL): Promise<Lido> {
   const html = await baixar(url.toString());
   const titulo = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "";
   const estruturada = receitaEstruturada(html);
   // Com a receita estruturada, um pedaço do texto basta para dicas; sem ela, vai mais texto.
   const texto = textoDoHtml(html).slice(0, estruturada.length ? 8_000 : LIMITE_PAGINA);
-  return [
-    `Página: ${titulo}`,
-    estruturada.length ? `Receita estruturada da página (JSON-LD):\n${estruturada.join("\n").slice(0, 60_000)}` : "",
-    `Texto da página:\n${texto}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const foto = fotoDaPagina(html, url);
+  return {
+    texto: [
+      `Página: ${titulo}`,
+      estruturada.length ? `Receita estruturada da página (JSON-LD):\n${estruturada.join("\n").slice(0, 60_000)}` : "",
+      `Texto da página:\n${texto}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    fotos: foto ? [foto] : [],
+  };
 }
 
 // Instagram e TikTok: a legenda do post e a imagem de capa (muita gente põe a receita
@@ -421,11 +478,11 @@ async function imagemEmBase64(endereco: string | null) {
   return { media_type: tipo.split(";")[0] as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: dados.toString("base64") };
 }
 
-async function lerRedeSocial(url: URL): Promise<Anthropic.Beta.BetaContentBlockParam[]> {
+async function lerRedeSocial(url: URL): Promise<{ conteudo: Anthropic.Beta.BetaContentBlockParam[]; fotos: string[] }> {
   const post = url.hostname.endsWith("tiktok.com") ? await lerTiktok(url) : await lerInstagram(url);
   const falada = !post || !pareceReceita(post.texto) ? await transcricao(url.toString()) : null;
   if (!post && falada) {
-    return [{ type: "text", text: `Fonte: ${url}\n\nTranscrição do que é falado no vídeo:\n${falada}` }];
+    return { conteudo: [{ type: "text", text: `Fonte: ${url}\n\nTranscrição do que é falado no vídeo:\n${falada}` }], fotos: [] };
   }
   if (!post) {
     throw new ErroImportacao(
@@ -433,13 +490,16 @@ async function lerRedeSocial(url: URL): Promise<Anthropic.Beta.BetaContentBlockP
     );
   }
   const imagem = await imagemEmBase64(post.imagem);
-  return [
-    ...(imagem ? [{ type: "image" as const, source: { type: "base64" as const, ...imagem } }] : []),
-    {
-      type: "text",
-      text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem é a capa do post; ela pode ter a receita escrita." : ""}${falada ? `\n\nTranscrição do que é falado no vídeo:\n${falada}` : ""}`,
-    },
-  ];
+  return {
+    conteudo: [
+      ...(imagem ? [{ type: "image" as const, source: { type: "base64" as const, ...imagem } }] : []),
+      {
+        type: "text",
+        text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem é a capa do post; ela pode ter a receita escrita." : ""}${falada ? `\n\nTranscrição do que é falado no vídeo:\n${falada}` : ""}`,
+      },
+    ],
+    fotos: post.imagem ? [post.imagem] : [],
+  };
 }
 
 export type Entrada =
@@ -447,17 +507,21 @@ export type Entrada =
   | { tipo: "fotos"; imagens: string[] }
   | { tipo: "texto"; texto: string };
 
-export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
+// "fotos" são endereços de fotos do prato na fonte, da melhor para a pior, para a capa.
+export async function lerReceita(entrada: Entrada): Promise<{ rascunho: Rascunho; fotos: string[] }> {
   let conteudo: Anthropic.Beta.BetaContentBlockParam[];
   let fonte: string | null = null;
+  let fotos: string[] = [];
 
   if (entrada.tipo === "link") {
     const url = verificarLink(entrada.url);
     fonte = url.toString();
     if (eRedeSocial(url)) {
-      conteudo = await lerRedeSocial(url);
+      ({ conteudo, fotos } = await lerRedeSocial(url));
     } else {
-      const texto = eYoutube(url) ? await lerYoutube(url) : await lerSite(url);
+      const lido = eYoutube(url) ? await lerYoutube(url) : await lerSite(url);
+      const texto = lido.texto;
+      fotos = lido.fotos;
       if (texto.length > LIMITE_TEXTO) {
         throw new ErroImportacao("Essa página é grande demais para ler. Tente uma foto ou cole só o trecho da receita.");
       }
@@ -508,7 +572,7 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
     );
   }
 
-  return {
+  const rascunho: Rascunho = {
     titulo: lida.titulo,
     secao: lida.secao,
     pais: lida.pais || "Brasil",
@@ -525,4 +589,35 @@ export async function lerReceita(entrada: Entrada): Promise<Rascunho> {
     credito: lida.credito?.trim().slice(0, 120) || null,
     origem: "importada",
   };
+  return { rascunho, fotos };
+}
+
+// Copia a foto do prato para o nosso Storage: links do Instagram e do TikTok expiram,
+// e a página de origem pode sair do ar. Sem foto boa, a receita fica sem capa, como antes.
+export async function guardarCapa(supabase: SupabaseClient, membroId: string, fotos: string[]) {
+  for (const endereco of fotos.slice(0, 4)) {
+    let url: URL;
+    try {
+      url = verificarLink(endereco);
+    } catch {
+      continue;
+    }
+    const resposta = await fetch(url, { headers: NAVEGADOR, redirect: "follow", signal: AbortSignal.timeout(10_000) }).catch(
+      () => null,
+    );
+    const tipo = resposta?.headers.get("content-type")?.split(";")[0].trim() ?? "";
+    const extensao = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[tipo];
+    if (!resposta?.ok || !extensao) continue;
+    const dados = await resposta.arrayBuffer().catch(() => null);
+    // Muito pequena é ícone ou miniatura vazia; muito grande não vale guardar.
+    if (!dados || dados.byteLength < 8_000 || dados.byteLength > 8_000_000) continue;
+    const caminho = `${membroId}/${crypto.randomUUID()}.${extensao}`;
+    const { error } = await supabase.storage.from("fotos").upload(caminho, dados, { contentType: tipo });
+    if (error) {
+      console.error("guardar capa", error);
+      return null;
+    }
+    return supabase.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;
+  }
+  return null;
 }
