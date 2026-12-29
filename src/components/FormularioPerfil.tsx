@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { Avatar } from "@/components/Avatar";
+import { AVATARES_FAMILIA, AvatarFamilia, type NomeAvatarFamilia } from "@/components/AvataresFamilia";
 import { Ilustracao, ILUSTRACOES, type NomeIlustracao } from "@/components/Ilustracoes";
 import { salvarPerfil } from "@/lib/acoes";
 import type { Membro } from "@/lib/dados";
@@ -67,6 +68,28 @@ export function FormularioPerfil({ membro, fotoGoogle }: { membro: Membro; fotoG
 
       <fieldset>
         <legend className="mb-3 block text-sm font-semibold">Avatar</legend>
+        <p className="mb-3 text-sm text-tinta-suave">A família de massinha:</p>
+        <div className="flex flex-wrap gap-4">
+          {(Object.keys(AVATARES_FAMILIA) as NomeAvatarFamilia[]).map((pessoa) => {
+            const valor = `familia:${pessoa}`;
+            return (
+              <button
+                key={pessoa}
+                type="button"
+                onClick={() => setAvatar(valor)}
+                className="flex flex-col items-center gap-1 text-xs text-tinta-suave"
+                aria-label={AVATARES_FAMILIA[pessoa]}
+                aria-pressed={avatar === valor}
+              >
+                <span className={`block ${opcao(avatar === valor)}`}>
+                  <AvatarFamilia nome={pessoa} tamanho={76} />
+                </span>
+                {AVATARES_FAMILIA[pessoa]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-5 mb-3 text-sm text-tinta-suave">Ou uma foto:</p>
         <div className="flex flex-wrap gap-3">
           {fotoGoogle && (
             <button type="button" onClick={() => setAvatar(fotoGoogle)} className={opcao(avatar === fotoGoogle)} aria-label="Foto do Google" aria-pressed={avatar === fotoGoogle}>

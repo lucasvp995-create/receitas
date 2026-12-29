@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getMembro, gostoDaFamilia } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 import { eIlustracao } from "@/components/Ilustracoes";
+import { eAvatarFamilia } from "@/components/AvataresFamilia";
 import { ErroImportacao, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
@@ -249,9 +250,11 @@ export async function salvarPerfil(nome: string, avatar: string | null): Promise
   if (!limpo) return { erro: "Escreva seu nome." };
 
   const ilustracao = avatar?.match(/^ilustracao:([a-z]+)$/)?.[1];
+  const familia = avatar?.match(/^familia:([a-z]+)$/)?.[1];
   const valido =
     avatar === null ||
     (ilustracao && eIlustracao(ilustracao)) ||
+    (familia && eAvatarFamilia(familia)) ||
     /^https:\/\/lh3\.googleusercontent\.com\//.test(avatar) ||
     avatar.includes(`/storage/v1/object/public/fotos/${membro.id}/`);
   if (!valido) return { erro: "Escolha outro avatar." };

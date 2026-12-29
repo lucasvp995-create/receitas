@@ -41,6 +41,10 @@ Run `supabase/migrations/0003_compras.sql` in the Supabase SQL Editor (once).
 
 Recipes can show who created them ("Receita de Joshua Weissman"), filled in by the import from the video channel or the site's author. Run `supabase/migrations/0004_credito.sql` in the Supabase SQL Editor (once). Until then, everything works and recipes are saved without the name.
 
+## Family avatars
+
+Each of the four family members has a clay avatar (`public/avatares/`), stored on the profile as `familia:<nome>`. Run `supabase/migrations/0005_avatares_familia.sql` in the Supabase SQL Editor (once): it gives everyone who already logged in their avatar by first name (Lucas, Mari…, Luciane, Carlos), and anyone who logs in later gets theirs automatically. Anyone can still change it on the Perfil page.
+
 ## Setup (one time, about 20 minutes)
 
 ### 1. Supabase
