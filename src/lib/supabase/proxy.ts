@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const ROTAS_PUBLICAS = ["/login", "/auth"];
+// /api/manter-acordado confere o próprio segredo (CRON_SECRET).
+const ROTAS_PUBLICAS = ["/login", "/auth", "/api/manter-acordado"];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
