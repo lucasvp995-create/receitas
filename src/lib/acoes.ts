@@ -14,7 +14,7 @@ import {
   mensagemDaIa,
   type Entrada,
 } from "@/lib/importar";
-import { candidatasDoPrato, escolherCapa, fotoIlustrativa } from "@/lib/ilustrar";
+import { candidatasDoPrato, escolherCapa, fotoIlustrativa, fotosDaWeb, melhoresFotos } from "@/lib/ilustrar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
 import { eRegiao } from "@/lib/regiao";
@@ -269,7 +269,7 @@ export async function porCapaDaFamilia(receitaId: string, foto: string): Promise
   return mudarCapaPara(receitaId, foto);
 }
 
-export type OpcaoCapa = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" | "link" };
+export type OpcaoCapa = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" | "web" | "link" };
 
 const HOSTS_DE_FOTO = { pexels: /^images\.pexels\.com$/, wikimedia: /^(upload|thumb)\.wikimedia\.org$/ };
 
@@ -284,15 +284,22 @@ export async function opcoesDeCapa(receitaId: string): Promise<{ erro: string } 
     .maybeSingle();
   if (!receita) return { erro: "Não achei essa receita." };
   try {
-    const [doLink, daInternet] = await Promise.all([
+    // A foto do link de origem, fotos de páginas de receita achadas na web e fotos de bancos
+    // de fotos grátis; a IA olha todas e mostra as que são deste prato, as melhores primeiro.
+    const [doLink, daWeb, dosBancos] = await Promise.all([
       receita.fonte_url ? fotosDoLink(receita.fonte_url).catch((): string[] => []) : Promise.resolve<string[]>([]),
-      candidatasDoPrato(receita, 12),
+      fotosDaWeb(receita).catch((erro) => {
+        console.error("fotos da web", erro);
+        return [];
+      }),
+      candidatasDoPrato(receita, 8).catch(() => []),
     ]);
     // Do YouTube vêm duas miniaturas do mesmo vídeo: basta a primeira.
-    const opcoes: OpcaoCapa[] = [
+    const opcoes: OpcaoCapa[] = await melhoresFotos(receita, [
       ...doLink.slice(0, 1).map((url) => ({ miniatura: url, grande: url, fonte: "link" as const })),
-      ...daInternet,
-    ];
+      ...daWeb,
+      ...dosBancos,
+    ]);
     if (!opcoes.length) return { erro: "Não achei fotos desse prato. Tente enviar uma foto sua." };
     return { opcoes };
   } catch (erro) {
@@ -311,6 +318,9 @@ export async function porCapaDaInternet(receitaId: string, opcao: OpcaoCapa): Pr
     if (opcao.fonte === "link") {
       const { data: receita } = await supabase.from("receitas").select("fonte_url").eq("id", receitaId).maybeSingle();
       aceita = Boolean(receita?.fonte_url && (await fotosDoLink(receita.fonte_url).catch((): string[] => [])).includes(opcao.grande));
+    } else if (opcao.fonte === "web") {
+      // Foto de uma página de receita: guardarCapa só baixa de sites públicos e só imagens.
+      aceita = opcao.grande === opcao.miniatura && /^https?:$/.test(new URL(opcao.grande).protocol);
     } else {
       aceita =
         Boolean(HOSTS_DE_FOTO[opcao.fonte]) &&

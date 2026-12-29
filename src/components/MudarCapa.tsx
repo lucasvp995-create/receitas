@@ -104,7 +104,7 @@ export function MudarCapa({
           <input type="file" accept="image/*" onChange={enviar} className="sr-only" disabled={ocupado} />
         </label>
         <button type="button" onClick={buscar} disabled={ocupado} className={`${botao} argila`}>
-          {buscando ? "Buscando…" : opcoes ? "Buscar de novo" : "Buscar fotos desta receita"}
+          {buscando ? "Procurando na internet…" : opcoes ? "Buscar de novo" : "Buscar fotos desta receita"}
         </button>
       </div>
 
@@ -147,7 +147,7 @@ export function MudarCapa({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-tinta-suave">Fotos do link da receita e de bancos de fotos grátis da internet.</p>
+          <p className="mt-2 text-xs text-tinta-suave">Fotos de sites de receita, do link da receita e de bancos de fotos grátis.</p>
         </div>
       )}
 

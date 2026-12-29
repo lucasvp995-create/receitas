@@ -3,7 +3,7 @@ import "server-only";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { clienteIa, guardarCapa, guardarFotoDoDocumento, type FotoDoc } from "@/lib/importar";
+import { clienteIa, fotosDoLink, guardarCapa, guardarFotoDoDocumento, type FotoDoc } from "@/lib/importar";
 
 // Uma foto ilustrativa para a receita que ficou sem foto: uma foto de verdade do prato,
 // achada no Wikimedia Commons (grátis, sem chave) e, se houver PEXELS_API_KEY, no Pexels
@@ -13,7 +13,7 @@ import { clienteIa, guardarCapa, guardarFotoDoDocumento, type FotoDoc } from "@/
 // o app saber que pode trocá-la pela primeira foto que alguém da família postar.
 
 type Prato = { titulo: string; descricao?: string | null; pais?: string | null; ingredientes?: string[] };
-export type Candidata = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" };
+export type Candidata = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" | "web" | "link" };
 
 const Busca = z.object({
   wikimedia: z.string(),
@@ -96,24 +96,25 @@ export async function candidatasDoPrato(prato: Prato, quantas = 10): Promise<Can
   return candidatas.slice(0, quantas);
 }
 
+// Baixamos as miniaturas aqui para a IA ver: se uma não abrir, ela só fica de fora.
+async function comMiniatura(candidata: Candidata) {
+  const resposta = await fetch(candidata.miniatura, {
+    headers: { "User-Agent": AGENTE },
+    redirect: "follow",
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  const tipo = resposta?.headers.get("content-type")?.split(";")[0].trim() ?? "";
+  if (!resposta?.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) return null;
+  const dados = Buffer.from(await resposta.arrayBuffer());
+  if (dados.length < 5_000 || dados.length > 3_000_000) return null;
+  return { ...candidata, imagem: { media_type: tipo as "image/jpeg" | "image/png" | "image/webp", data: dados.toString("base64") } };
+}
+
 export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string, prato: Prato): Promise<string | null> {
   const ia = clienteIa();
   const sobre = sobreOPrato(prato);
   const candidatas = await candidatasDoPrato(prato);
-  // Baixamos as miniaturas aqui: se uma não abrir, ela só fica de fora.
-  const baixadas = await Promise.all(
-    candidatas.map(async (candidata) => {
-      const resposta = await fetch(candidata.miniatura, {
-        headers: { "User-Agent": AGENTE },
-        signal: AbortSignal.timeout(10_000),
-      }).catch(() => null);
-      const tipo = resposta?.headers.get("content-type")?.split(";")[0].trim() ?? "";
-      if (!resposta?.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) return null;
-      const dados = Buffer.from(await resposta.arrayBuffer());
-      if (dados.length > 3_000_000) return null;
-      return { ...candidata, imagem: { media_type: tipo as "image/jpeg" | "image/png" | "image/webp", data: dados.toString("base64") } };
-    }),
-  );
+  const baixadas = await Promise.all(candidatas.map(comMiniatura));
   const lista = baixadas.filter((candidata) => candidata !== null);
   if (lista.length === 0) return null;
 
@@ -206,4 +207,71 @@ export async function mostraOPrato(endereco: string, prato: Prato): Promise<bool
     ],
   });
   return veredito.parsed_output?.mostra_o_prato === true;
+}
+
+// Páginas de receita do prato achadas na busca da web (a ferramenta de busca da Anthropic,
+// cerca de 1 centavo de dólar por busca), e a foto do prato que cada página publica.
+export async function fotosDaWeb(prato: Prato, quantas = 8): Promise<Candidata[]> {
+  const resposta = await clienteIa().beta.messages.create({
+    model: "claude-haiku-5-5",
+    max_tokens: 4000,
+    output_config: { effort: "low" },
+    tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }],
+    system:
+      "Você acha páginas de receita com foto do prato pronto. Faça uma busca na web pelo nome do prato com a palavra receita, no idioma do prato (português para pratos brasileiros ou portugueses). Depois responda só \"ok\".",
+    messages: [{ role: "user", content: sobreOPrato(prato) }],
+  });
+  const paginas: string[] = [];
+  for (const bloco of resposta.content) {
+    if (bloco.type !== "web_search_tool_result" || !Array.isArray(bloco.content)) continue;
+    for (const resultado of bloco.content) {
+      if (resultado.type === "web_search_result" && !paginas.includes(resultado.url)) paginas.push(resultado.url);
+    }
+  }
+  const fotos = await Promise.all(paginas.slice(0, 10).map((pagina) => fotosDoLink(pagina).catch((): string[] => [])));
+  const vistas = new Set<string>();
+  return fotos
+    .flatMap((daPagina) => daPagina.slice(0, 1))
+    .filter((foto) => !vistas.has(foto) && vistas.add(foto))
+    .slice(0, quantas)
+    .map((foto) => ({ miniatura: foto, grande: foto, fonte: "web" as const }));
+}
+
+const semMiniatura = ({ miniatura, grande, fonte }: Candidata): Candidata => ({ miniatura, grande, fonte });
+
+const Ranking = z.object({ fotos: z.array(z.number().int()) });
+
+// Das fotos achadas, as que mostram este prato, da melhor para a pior (Haiku olha todas).
+// Se a IA aprovar menos que "minimo", completa com as outras, na ordem em que vieram.
+export async function melhoresFotos(prato: Prato, candidatas: Candidata[], quantas = 6, minimo = 3): Promise<Candidata[]> {
+  const lista = (await Promise.all(candidatas.slice(0, 16).map(comMiniatura))).filter((candidata) => candidata !== null);
+  if (lista.length <= 1) return lista.map(semMiniatura);
+  const ranking = await clienteIa()
+    .beta.messages.parse({
+      model: "claude-haiku-5-5",
+      max_tokens: 1000,
+      output_config: { effort: "low", format: betaZodOutputFormat(Ranking) },
+      system:
+        "Você ajuda a escolher a foto de capa de uma receita num livro de receitas de família. Liste os números das fotos que mostram ESTE prato pronto, da mais bonita para a menos bonita. Deixe de fora fotos de outro prato, com pessoas em destaque, texto grande, logotipos, embalagens, prints de tela ou ingredientes crus.",
+      messages: [
+        {
+          role: "user",
+          content: [
+            ...lista.flatMap((candidata, indice) => [
+              { type: "text" as const, text: `Foto ${indice + 1}:` },
+              { type: "image" as const, source: { type: "base64" as const, ...candidata.imagem } },
+            ]),
+            { type: "text", text: sobreOPrato(prato) },
+          ],
+        },
+      ],
+    })
+    .catch(() => null);
+  const aprovadas = (ranking?.parsed_output?.fotos ?? []).filter((n) => n >= 1 && n <= lista.length);
+  const ordem = [...new Set(aprovadas)].map((n) => lista[n - 1]);
+  for (const candidata of lista) {
+    if (ordem.length >= minimo) break;
+    if (!ordem.includes(candidata)) ordem.push(candidata);
+  }
+  return ordem.slice(0, quantas).map(semMiniatura);
 }
