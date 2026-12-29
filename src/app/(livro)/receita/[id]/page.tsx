@@ -8,8 +8,7 @@ import { BotaoFavorito } from "@/components/BotaoFavorito";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
 import { Celebracao } from "@/components/Celebracao";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
-import { ListaIngredientes } from "@/components/ListaIngredientes";
-import { ModoCozinha } from "@/components/ModoCozinha";
+import { IngredientesDaReceita } from "@/components/IngredientesDaReceita";
 import { contarMinhasReceitas, getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
 import { bandeira, DIFICULDADES, formatarTempo, ORIGENS, SECOES, siteDaFonte } from "@/lib/livro";
 
@@ -95,20 +94,15 @@ export default async function ReceitaPage({ params, searchParams }: PageProps<"/
           <BotaoAmassava receitaId={receita.id} alvo={{ receita_id: receita.id }} nomes={amassaram.outros} eu={amassaram.eu} />
           <BotaoFavorito receitaId={receita.id} favorito={familia.favorito} />
         </div>
-        <div className="mt-6">
-          <ModoCozinha
-            titulo={receita.titulo}
-            secao={receita.secao}
-            ingredientes={receita.ingredientes}
-            passos={receita.passos}
-            porcoes={receita.porcoes}
-            dicas={receita.dicas}
-          />
-        </div>
-
-        <section className="mt-10" aria-label="Ingredientes">
-          <ListaIngredientes ingredientes={receita.ingredientes} secao={receita.secao} porcoes={receita.porcoes} receitaId={receita.id} titulo={receita.titulo} />
-        </section>
+        <IngredientesDaReceita
+          receitaId={receita.id}
+          titulo={receita.titulo}
+          secao={receita.secao}
+          ingredientes={receita.ingredientes}
+          passos={receita.passos}
+          porcoes={receita.porcoes}
+          dicas={receita.dicas}
+        />
 
         <section className="mt-10 border-t border-borda pt-8" aria-label="Modo de preparo">
           <ol className="gap-12 sm:columns-2">
