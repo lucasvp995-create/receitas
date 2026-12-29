@@ -60,8 +60,10 @@ export function clienteIa() {
   return new Anthropic({ timeout: 240_000, maxRetries: 1 });
 }
 
+// Até quantas receitas guardamos de um mesmo vídeo ou página.
+const MAXIMO_RECEITAS = 6;
+
 const ReceitaLida = z.object({
-  encontrou_receita: z.boolean(),
   titulo: z.string(),
   secao: z.enum(["salgado", "doce", "bebidas"]),
   pais: z.string(),
@@ -75,6 +77,10 @@ const ReceitaLida = z.object({
   dicas: z.string().nullable(),
   credito: z.string().nullable(),
 });
+
+// Um vídeo pode ensinar várias receitas (um jantar inteiro, "3 molhos", "5 drinks"):
+// a IA devolve todas e quem importa escolhe qual guardar.
+const ReceitasLidas = z.object({ receitas: z.array(ReceitaLida) });
 
 const INSTRUCOES = `Você organiza o livro de receitas de uma família brasileira. Recebe o conteúdo de um site, de um vídeo, de fotos de um livro ou caderno, ou um texto colado, e transcreve a receita para o formato do livro.
 
@@ -91,7 +97,12 @@ Regras:
 - dicas: segredos, substituições e sugestões que a fonte der, em texto corrido; null se não houver.
 - credito: quem criou a receita, como deve aparecer em "Receita de …": o nome do chef, do canal do vídeo, do autor do blog (o "author" do JSON-LD) ou do livro, como "Joshua Weissman", "Rita Lobo" ou "Panelinha". Use o nome da pessoa em vez do nome do site quando a fonte der os dois. null se a fonte não disser (texto colado ou foto sem autor).
 - Ignore propagandas, comentários de leitores e histórias que não sejam da receita.
-- Se o conteúdo não tiver uma receita, responda encontrou_receita = false e deixe os outros campos vazios.`;
+- Mais de uma receita: se a fonte ensina várias receitas completas (um vídeo com entrada, prato e sobremesa, "3 molhos para massa", um post com vários drinks), devolva cada uma como um item separado de "receitas", na ordem em que aparecem, cada uma com seus próprios ingredientes e passos. Uma receita com partes (massa e recheio, bolo e cobertura) é uma receita só. No máximo ${MAXIMO_RECEITAS}.
+- Só conta como receita o que a fonte ensina de fato, com ingredientes e modo de fazer. Ignore pratos só citados, mostrados de passagem ou anunciados para outro vídeo, e ignore partes do vídeo sobre outros assuntos (viagem, conversa, produtos, rotina).
+- Se a fonte não tiver nenhuma receita, devolva "receitas" vazia.`;
+
+const PEDIDO_QUAL = (qual: string) =>
+  `\n\nQuem está importando quer só esta receita da fonte: "${qual}". Devolva em "receitas" só a receita (ou as receitas) que corresponde a esse pedido; se nenhuma corresponder, devolva todas as que houver.`;
 
 function textoDoHtml(html: string) {
   return html
@@ -503,12 +514,12 @@ async function lerRedeSocial(url: URL): Promise<{ conteudo: Anthropic.Beta.BetaC
 }
 
 export type Entrada =
-  | { tipo: "link"; url: string }
+  | { tipo: "link"; url: string; qual?: string }
   | { tipo: "fotos"; imagens: string[] }
   | { tipo: "texto"; texto: string };
 
 // "fotos" são endereços de fotos do prato na fonte, da melhor para a pior, para a capa.
-export async function lerReceita(entrada: Entrada): Promise<{ rascunho: Rascunho; fotos: string[] }> {
+export async function lerReceita(entrada: Entrada): Promise<{ rascunhos: Rascunho[]; fotos: string[] }> {
   let conteudo: Anthropic.Beta.BetaContentBlockParam[];
   let fonte: string | null = null;
   let fotos: string[] = [];
@@ -549,22 +560,28 @@ export async function lerReceita(entrada: Entrada): Promise<{ rascunho: Rascunho
     conteudo = [{ type: "text", text: texto }];
   }
 
+  const qual = entrada.tipo === "link" ? entrada.qual?.trim().slice(0, 200) : "";
+  if (qual) {
+    const ultimo = conteudo.at(-1);
+    if (ultimo?.type === "text") conteudo = [...conteudo.slice(0, -1), { ...ultimo, text: ultimo.text + PEDIDO_QUAL(qual) }];
+  }
+
   const client = clienteIa();
   const resposta = await client.beta.messages.parse({
     model: "claude-opus-5-5",
-    max_tokens: 16000,
+    max_tokens: 32000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(ReceitaLida) },
+    output_config: { effort: "low", format: betaZodOutputFormat(ReceitasLidas) },
     system: INSTRUCOES,
     messages: [{ role: "user", content: conteudo }],
   });
 
-  const lida = resposta.parsed_output;
-  if (resposta.stop_reason === "refusal" || !lida) {
+  const lidas = resposta.parsed_output?.receitas.filter((lida) => lida.ingredientes.length > 0).slice(0, MAXIMO_RECEITAS);
+  if (resposta.stop_reason === "refusal" || !lidas) {
     throw new ErroImportacao("Não consegui transcrever essa receita. Tente de outro jeito.");
   }
-  if (!lida.encontrou_receita || lida.ingredientes.length === 0) {
+  if (lidas.length === 0) {
     throw new ErroImportacao(
       entrada.tipo === "link"
         ? "Não encontrei a receita nesse link, nem escrita nem falada. Cole o texto ou mande um print."
@@ -572,7 +589,7 @@ export async function lerReceita(entrada: Entrada): Promise<{ rascunho: Rascunho
     );
   }
 
-  const rascunho: Rascunho = {
+  const rascunhos = lidas.map((lida): Rascunho => ({
     titulo: lida.titulo,
     secao: lida.secao,
     pais: lida.pais || "Brasil",
@@ -588,8 +605,8 @@ export async function lerReceita(entrada: Entrada): Promise<{ rascunho: Rascunho
     fonte_url: fonte,
     credito: lida.credito?.trim().slice(0, 120) || null,
     origem: "importada",
-  };
-  return { rascunho, fotos };
+  }));
+  return { rascunhos, fotos };
 }
 
 // Só as fotos de um link, sem ler a receita: para receitas antigas que ficaram sem foto.
