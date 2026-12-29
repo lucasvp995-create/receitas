@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { conferirParecidas, guardarReceitaDoDocumento } from "@/lib/acoes";
 import type { ReceitaDoDocumento } from "@/lib/documentoGrande";
-import { reduzirFoto } from "@/lib/fotos";
+import { emBase64, reduzirFoto } from "@/lib/fotos";
 import { acharParecidas, type Parecida } from "@/lib/parecidas";
-import { createClient } from "@/lib/supabase/client";
 
 // Um documento com muitas receitas (o livro da família no Word): a pessoa vê a lista,
 // tira as que já estão no livro ou se repetem, e o app guarda uma por uma.
@@ -33,11 +32,10 @@ function dolares(valor: number) {
 }
 
 export function ImportarLote({
-  membroId,
   receitas,
   aoVoltar,
 }: {
-  membroId: string;
+  membroId?: string;
   receitas: ReceitaDoDocumento[];
   aoVoltar: () => void;
 }) {
@@ -86,22 +84,15 @@ export function ImportarLote({
     setItens((atuais) => atuais.map((item, i) => (i === indice ? { ...item, ...mudanca } : item)));
   }
 
-  async function enviarFoto(foto: Blob) {
-    const supabase = createClient();
-    const caminho = `${membroId}/${crypto.randomUUID()}.jpg`;
-    const { error } = await supabase.storage
-      .from("fotos")
-      .upload(caminho, await reduzirFoto(foto), { contentType: "image/jpeg" });
-    if (error) throw error;
-    return supabase.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;
-  }
-
   async function importar(indice: number) {
     const item = itens[indice];
     mudar(indice, { estado: "lendo", erro: null });
     try {
-      const foto_capa = item.fotos[0] ? await enviarFoto(item.fotos[0]).catch(() => null) : null;
-      const resultado = await guardarReceitaDoDocumento({ texto: item.texto, link: item.link, foto_capa });
+      // As fotos da receita vão reduzidas; a IA escolhe a que mostra o prato pronto.
+      const fotos = (
+        await Promise.all(item.fotos.slice(0, 4).map((foto) => reduzirFoto(foto, 1200).then(emBase64).catch(() => "")))
+      ).filter(Boolean);
+      const resultado = await guardarReceitaDoDocumento({ texto: item.texto, link: item.link, fotos });
       if ("erro" in resultado) mudar(indice, { estado: "erro", erro: resultado.erro });
       else mudar(indice, { estado: "pronta", salvas: resultado.salvas });
     } catch {

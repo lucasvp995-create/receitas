@@ -13,7 +13,7 @@ import { clienteIa, guardarCapa, guardarFotoDoDocumento, type FotoDoc } from "@/
 // o app saber que pode trocá-la pela primeira foto que alguém da família postar.
 
 type Prato = { titulo: string; descricao?: string | null; pais?: string | null; ingredientes?: string[] };
-type Candidata = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" };
+export type Candidata = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" };
 
 const Busca = z.object({
   wikimedia: z.string(),
@@ -64,9 +64,8 @@ async function noPexels(busca: string): Promise<Candidata[]> {
     .map((foto) => ({ miniatura: foto.src!.medium!, grande: foto.src!.large!, fonte: "pexels" as const }));
 }
 
-export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string, prato: Prato): Promise<string | null> {
-  const ia = clienteIa();
-  const sobre = [
+function sobreOPrato(prato: Prato) {
+  return [
     `Prato: ${prato.titulo}`,
     prato.descricao ? `Descrição: ${prato.descricao}` : "",
     prato.pais ? `País: ${prato.pais}` : "",
@@ -74,28 +73,36 @@ export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string
   ]
     .filter(Boolean)
     .join("\n");
+}
 
-  const busca = await ia.beta.messages.parse({
+// Fotos do prato na internet, as melhores primeiro, das duas fontes intercaladas.
+export async function candidatasDoPrato(prato: Prato, quantas = 10): Promise<Candidata[]> {
+  const busca = await clienteIa().beta.messages.parse({
     model: "claude-haiku-5-5",
     max_tokens: 1000,
     output_config: { effort: "low", format: betaZodOutputFormat(Busca) },
     system:
       "Você escreve buscas de fotos para achar uma foto do prato pronto. wikimedia: o nome mais comum do prato em inglês ou no idioma de origem, 1 a 3 palavras (ex.: \"sfiha\", \"feijoada\", \"pastel de nata\"). pexels: 2 a 4 palavras em inglês que descrevam a aparência do prato (ex.: \"meat flatbread\", \"black bean stew\").",
-    messages: [{ role: "user", content: sobre }],
+    messages: [{ role: "user", content: sobreOPrato(prato) }],
   });
   const termos = busca.parsed_output;
-  if (!termos) return null;
-
+  if (!termos) return [];
   const [wikimedia, pexels] = await Promise.all([noWikimedia(termos.wikimedia), noPexels(termos.pexels)]);
-  // Intercala as duas fontes para a IA ver as melhores de cada uma.
   const candidatas: Candidata[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     if (pexels[i]) candidatas.push(pexels[i]);
     if (wikimedia[i]) candidatas.push(wikimedia[i]);
   }
+  return candidatas.slice(0, quantas);
+}
+
+export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string, prato: Prato): Promise<string | null> {
+  const ia = clienteIa();
+  const sobre = sobreOPrato(prato);
+  const candidatas = await candidatasDoPrato(prato);
   // Baixamos as miniaturas aqui: se uma não abrir, ela só fica de fora.
   const baixadas = await Promise.all(
-    candidatas.slice(0, 10).map(async (candidata) => {
+    candidatas.map(async (candidata) => {
       const resposta = await fetch(candidata.miniatura, {
         headers: { "User-Agent": AGENTE },
         signal: AbortSignal.timeout(10_000),

@@ -101,7 +101,7 @@ Regras:
 - Ignore propagandas, comentários de leitores e histórias que não sejam da receita.
 - Mais de uma receita: se a fonte ensina várias receitas completas (um vídeo com entrada, prato e sobremesa, "3 molhos para massa", um post com vários drinks), devolva cada uma como um item separado de "receitas", na ordem em que aparecem, cada uma com seus próprios ingredientes e passos. Uma receita com partes (massa e recheio, bolo e cobertura) é uma receita só. No máximo ${MAXIMO_RECEITAS}.
 - Só conta como receita o que a fonte ensina de fato, com ingredientes e modo de fazer. Ignore pratos só citados, mostrados de passagem ou anunciados para outro vídeo, e ignore partes do vídeo sobre outros assuntos (viagem, conversa, produtos, rotina).
-- foto_do_prato: quando a fonte é um documento com fotos marcadas no texto como [Foto N], o número N da foto que mostra ESTE prato pronto (a que serviria de capa). Use null se nenhuma foto mostra o prato pronto (foto da página escrita, de ingredientes soltos, logotipo) e sempre que a fonte não tiver fotos numeradas.
+- foto_do_prato: quando a fonte é um documento com fotos marcadas no texto como [Foto N], o número N da foto que mostra ESTE prato pronto (a que serviria de capa). Use null se nenhuma foto mostra o prato pronto: print de planilha, tabela, tela de celular ou de site, foto de texto ou da página escrita, ingredientes soltos, logotipo e sempre que a fonte não tiver fotos numeradas.
 - Se a fonte não tiver nenhuma receita, devolva "receitas" vazia.`;
 
 const PEDIDO_QUAL = (qual: string) =>
