@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Capa, Plaquinha } from "@/components/Capa";
 import { GradeReceitas, Subtitulo } from "@/components/CartaoReceita";
+import { BuscarCapas } from "@/components/BuscarCapas";
 import { CozinhaRecente } from "@/components/CozinhaRecente";
-import { contarPorSecao, receitasRecentes, versoesRecentes } from "@/lib/dados";
+import { capasQueFaltam, contarPorSecao, receitasRecentes, versoesRecentes } from "@/lib/dados";
 import { SECOES, type Secao } from "@/lib/livro";
 
 const PLACA = {
@@ -12,7 +13,12 @@ const PLACA = {
 };
 
 export default async function IndicePage() {
-  const [contagem, recentes, cozinha] = await Promise.all([contarPorSecao(), receitasRecentes(), versoesRecentes()]);
+  const [contagem, recentes, cozinha, semCapa] = await Promise.all([
+    contarPorSecao(),
+    receitasRecentes(),
+    versoesRecentes(),
+    capasQueFaltam(),
+  ]);
   const total = contagem.salgado + contagem.doce + contagem.bebidas;
 
   return (
@@ -62,6 +68,11 @@ export default async function IndicePage() {
 
       <section aria-labelledby="recentes">
         <Subtitulo id="recentes">Adicionadas recentemente</Subtitulo>
+        {semCapa.comLink > 0 && (
+          <div className="mb-4">
+            <BuscarCapas comLink={semCapa.comLink} />
+          </div>
+        )}
         {recentes.length > 0 ? (
           <GradeReceitas receitas={recentes} />
         ) : (
