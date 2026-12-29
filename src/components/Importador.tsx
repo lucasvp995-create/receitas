@@ -23,6 +23,9 @@ export function Importador({ membroId }: { membroId: string }) {
   const [texto, setTexto] = useState("");
   const [fotos, setFotos] = useState<{ arquivo: File; previa: string }[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  const [qual, setQual] = useState("");
+  // Tudo o que a IA achou no link (às vezes várias receitas) e a que a pessoa escolheu conferir.
+  const [achadas, setAchadas] = useState<Rascunho[] | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [lendo, iniciar] = useTransition();
 
@@ -49,12 +52,15 @@ export function Importador({ membroId }: { membroId: string }) {
           return;
         }
       } else {
-        entrada = modo === "link" ? { tipo: "link", url: link } : { tipo: "texto", texto };
+        entrada = modo === "link" ? { tipo: "link", url: link, qual } : { tipo: "texto", texto };
       }
       try {
         const resultado = await importarReceita(entrada);
         if ("erro" in resultado) setErro(resultado.erro);
-        else setRascunho(resultado.rascunho);
+        else {
+          setAchadas(resultado.rascunhos);
+          setRascunho(resultado.rascunhos.length === 1 ? resultado.rascunhos[0] : null);
+        }
       } catch {
         // O servidor caiu ou estourou o tempo: sem isso a tela ficava "Lendo a receita…" para sempre.
         setErro("A leitura demorou demais e foi interrompida. Tente de novo, ou cole só o trecho da receita na aba Texto.");
@@ -70,8 +76,27 @@ export function Importador({ membroId }: { membroId: string }) {
           A IA transcreveu a receita em português. Confira os ingredientes e se é salgado, doce ou bebida antes de
           guardar, e acrescente uma foto se quiser. Mudou as porções? As quantidades se ajustam sozinhas.
         </p>
-        <FormularioReceita membroId={membroId} rascunho={rascunho} aoCancelar={() => setRascunho(null)} />
+        <FormularioReceita
+          key={rascunho.titulo}
+          membroId={membroId}
+          rascunho={rascunho}
+          aoCancelar={() => {
+            setRascunho(null);
+            // Voltar de uma receita entre várias leva à lista; com uma só, ao começo.
+            if ((achadas?.length ?? 0) < 2) setAchadas(null);
+          }}
+        />
       </>
+    );
+  }
+
+  if (achadas && achadas.length > 1) {
+    return (
+      <EscolherReceita
+        receitas={achadas}
+        aoEscolher={setRascunho}
+        aoVoltar={() => setAchadas(null)}
+      />
     );
   }
 
@@ -120,6 +145,21 @@ export function Importador({ membroId }: { membroId: string }) {
             <p className="mt-2 text-sm text-tinta-suave">
               Blogs e sites de receita em qualquer idioma, vídeos do YouTube e posts do Instagram e do TikTok. A IA lê
               a descrição, abre o link da receita e, se precisar, ouve o vídeo.
+            </p>
+            <label htmlFor="qual" className="mt-5 mb-1.5 block text-sm font-semibold">
+              Qual receita? <span className="font-normal text-tinta-suave">(opcional)</span>
+            </label>
+            <input
+              id="qual"
+              value={qual}
+              onChange={(evento) => setQual(evento.target.value)}
+              placeholder="Ex.: só o molho, a sobremesa, a segunda receita"
+              maxLength={200}
+              className="campo"
+            />
+            <p className="mt-2 text-sm text-tinta-suave">
+              Se o vídeo tem várias receitas e você já sabe qual quer. Deixe em branco e, se houver mais de uma, você
+              escolhe depois.
             </p>
           </>
         )}
@@ -189,5 +229,57 @@ export function Importador({ membroId }: { membroId: string }) {
         )}
       </div>
     </form>
+  );
+}
+
+const SECOES = { salgado: "Salgado", doce: "Doce", bebidas: "Bebida" } as const;
+
+// Quando o link ensina mais de uma receita: a pessoa escolhe qual conferir e guardar.
+// Depois de guardar uma, dá para voltar e importar outra do mesmo link.
+function EscolherReceita({
+  receitas,
+  aoEscolher,
+  aoVoltar,
+}: {
+  receitas: Rascunho[];
+  aoEscolher: (receita: Rascunho) => void;
+  aoVoltar: () => void;
+}) {
+  return (
+    <>
+      <h1 className="caixa text-2xl text-salgado">Qual receita você quer?</h1>
+      <p className="mt-2 mb-6 rounded-lg border-l-4 border-dourado bg-dourado/10 px-4 py-3 text-sm leading-relaxed">
+        Esse link tem {receitas.length} receitas. Escolha uma para conferir e guardar no livro. Se quiser outra depois,
+        importe o link de novo.
+      </p>
+      <ul className="space-y-3">
+        {receitas.map((receita, indice) => (
+          <li key={`${indice}-${receita.titulo}`}>
+            <button
+              type="button"
+              onClick={() => aoEscolher(receita)}
+              className="argila-cor w-full rounded-2xl bg-papel-claro px-5 py-4 text-left transition hover:bg-papel"
+            >
+              <span className="caixa text-xs text-tinta-suave">
+                {SECOES[receita.secao]}
+                {receita.categoria ? ` · ${receita.categoria}` : ""}
+              </span>
+              <span className="mt-1 block font-display text-xl leading-tight text-tinta">{receita.titulo}</span>
+              {receita.descricao && <span className="mt-1 block text-sm text-tinta-suave">{receita.descricao}</span>}
+              <span className="mt-2 block text-xs text-tinta-suave">
+                {receita.ingredientes.filter((item) => !item.trim().endsWith(":")).length} ingredientes ·{" "}
+                {receita.passos.length} passos
+                {receita.tempo_minutos ? ` · ${receita.tempo_minutos} min` : ""}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 border-t border-borda pt-5">
+        <button type="button" onClick={aoVoltar} className="text-sm font-semibold text-tinta-suave hover:text-tinta">
+          ← Importar outro link
+        </button>
+      </div>
+    </>
   );
 }

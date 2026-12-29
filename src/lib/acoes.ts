@@ -135,15 +135,16 @@ export async function editarReceita(id: string, dados: DadosReceita): Promise<Re
   redirect(`/receita/${id}`);
 }
 
-export type ResultadoImportar = { erro: string } | { rascunho: Rascunho };
+export type ResultadoImportar = { erro: string } | { rascunhos: Rascunho[] };
 
 export async function importarReceita(entrada: Entrada): Promise<ResultadoImportar> {
   const membro = await getMembro();
   try {
-    const { rascunho, fotos } = await lerReceita(entrada);
+    const { rascunhos, fotos } = await lerReceita(entrada);
     // A foto do prato vem junto; quem confere pode trocar ou tirar antes de salvar.
+    // Com várias receitas no mesmo vídeo, todas começam com a mesma capa.
     const capa = fotos.length ? await guardarCapa(await createClient(), membro.id, fotos).catch(() => null) : null;
-    return { rascunho: { ...rascunho, foto_capa: capa } };
+    return { rascunhos: rascunhos.map((rascunho) => ({ ...rascunho, foto_capa: capa })) };
   } catch (erro) {
     if (erro instanceof ErroImportacao) return { erro: erro.message };
     console.error("importar receita", erro);
