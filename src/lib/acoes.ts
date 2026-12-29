@@ -12,6 +12,7 @@ import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
 import { eRegiao } from "@/lib/regiao";
 import { DIFICULDADES, eFotoIlustrativa, eSecao, type Rascunho } from "@/lib/livro";
+import { acharParecidas, type Parecida } from "@/lib/parecidas";
 
 export type DadosReceita = {
   titulo: string;
@@ -429,4 +430,80 @@ export async function sair() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+export type ResultadoParecidas = { parecidas: Parecida[] };
+
+// Antes de guardar uma receita nova: já existe uma igual ou muito parecida no livro?
+// Quem adiciona decide se descarta ou guarda mesmo assim.
+export async function procurarParecidas(titulo: string, ingredientes: string): Promise<ResultadoParecidas> {
+  await getMembro();
+  const supabase = await createClient();
+  const { data } = await supabase.from("receitas").select("id, titulo, ingredientes");
+  return { parecidas: acharParecidas({ titulo, ingredientes: linhas(ingredientes) }, data ?? []) };
+}
+
+export type ResultadoDoDocumento = { erro: string } | { salvas: { id: string; titulo: string }[] };
+
+// Uma receita de um documento grande (o livro de receitas da família no Word): a IA passa
+// para o jeito do livro e ela já vai direto para o livro, sem a tela de conferir, porque
+// são dezenas. "foto_capa" é a foto que estava no documento, já enviada pelo celular;
+// sem ela, vale a foto do link da receita ou uma foto ilustrativa do prato.
+export async function guardarReceitaDoDocumento(entrada: {
+  texto: string;
+  link: string | null;
+  foto_capa: string | null;
+}): Promise<ResultadoDoDocumento> {
+  const membro = await getMembro();
+  const supabase = await createClient();
+  try {
+    const { rascunhos } = await lerReceita({ tipo: "texto", texto: entrada.texto.slice(0, 60_000) });
+    const link = entrada.link && /^https?:\/\/\S+$/.test(entrada.link) ? entrada.link.slice(0, 500) : null;
+    const fotosDaFonte = !entrada.foto_capa && link ? await fotosDoLink(link).catch(() => []) : [];
+    const salvas: { id: string; titulo: string }[] = [];
+    for (const rascunho of rascunhos) {
+      const foto =
+        entrada.foto_capa ??
+        (await escolherCapa(supabase, membro.id, rascunho, { fotosDoLink: fotosDaFonte }).catch(() => null));
+      const nova = {
+        titulo: rascunho.titulo,
+        secao: rascunho.secao,
+        pais: rascunho.pais || "Brasil",
+        categoria: rascunho.categoria,
+        descricao: rascunho.descricao,
+        tempo_minutos: rascunho.tempo_minutos,
+        porcoes: rascunho.porcoes,
+        dificuldade: rascunho.dificuldade,
+        ingredientes: rascunho.ingredientes,
+        passos: rascunho.passos.map(semNumeracao).filter(Boolean),
+        dicas: rascunho.dicas,
+        fonte_url: link,
+        credito: rascunho.credito,
+        foto_capa: foto,
+        autor_id: membro.id,
+        origem: "importada",
+      };
+      let { data, error } = await supabase.from("receitas").insert(nova).select("id").single();
+      if (semColunaCredito(error)) {
+        ({ data, error } = await supabase.from("receitas").insert(semCredito(nova)).select("id").single());
+      }
+      if (data) salvas.push({ id: data.id, titulo: rascunho.titulo });
+      else console.error("guardar receita do documento", error);
+    }
+    if (!salvas.length) return { erro: "Não consegui guardar essa receita." };
+    revalidatePath("/", "layout");
+    return { salvas };
+  } catch (erro) {
+    if (erro instanceof ErroImportacao) return { erro: erro.message };
+    console.error("receita do documento", erro);
+    return { erro: mensagemDaIa(erro) };
+  }
+}
+
+// As receitas do documento que já estão no livro (ou quase), para a pessoa decidir.
+export async function conferirParecidas(lista: { titulo: string; ingredientes: string[] }[]): Promise<Parecida[][]> {
+  await getMembro();
+  const supabase = await createClient();
+  const { data } = await supabase.from("receitas").select("id, titulo, ingredientes");
+  return lista.slice(0, 500).map((receita) => acharParecidas(receita, data ?? []));
 }
