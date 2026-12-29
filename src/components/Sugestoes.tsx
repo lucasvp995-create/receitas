@@ -41,7 +41,7 @@ export function Sugestoes({ membroId }: { membroId: string }) {
 
   if (escolhida) {
     return (
-      <div className="bg-papel-claro mx-auto max-w-2xl rounded-2xl border border-borda px-5 py-7 shadow-sm sm:px-10">
+      <div className="argila mx-auto max-w-2xl rounded-[2rem] px-5 py-7 sm:px-10">
         <h1 className="caixa text-2xl text-salgado">Guardar no livro</h1>
         <p className="mt-2 mb-6 rounded-lg border-l-4 border-dourado bg-dourado/10 px-4 py-3 text-sm leading-relaxed">
           Ajuste o que quiser antes de guardar. Depois de fazer, poste a foto em “Fiz essa receita!”.
@@ -53,7 +53,7 @@ export function Sugestoes({ membroId }: { membroId: string }) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <form onSubmit={sugerir} className="bg-papel-claro rounded-2xl border border-borda px-5 py-7 shadow-sm sm:px-10">
+      <form onSubmit={sugerir} className="argila rounded-[2rem] px-5 py-7 sm:px-10">
         <h1 className="caixa text-2xl text-salgado">Sugestões para o livro</h1>
         <p className="mt-2 text-tinta-suave">
           Conte do que vocês estão com vontade. A IA sugere três receitas novas, pensando no que a família já amassou.
@@ -104,7 +104,7 @@ export function Sugestoes({ membroId }: { membroId: string }) {
         {erro && <p role="alert" className="mt-5 rounded-lg bg-salgado/10 px-4 py-3 text-salgado">{erro}</p>}
 
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-borda pt-5">
-          <button disabled={pensando} className="rounded-full bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
+          <button disabled={pensando} className="rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
             {pensando ? "Pensando…" : sugestoes ? "Sugerir outras" : "Sugerir receitas"}
           </button>
           {pensando && <span className="text-sm text-tinta-suave" aria-live="polite">Leva perto de um minuto.</span>}
@@ -120,7 +120,7 @@ export function Sugestoes({ membroId }: { membroId: string }) {
               sugestao.dificuldade && DIFICULDADES[sugestao.dificuldade],
             ].filter(Boolean);
             return (
-              <article key={indice} className={`flex flex-col rounded-md border border-t-4 border-borda bg-papel-claro p-5 ${BORDA[sugestao.secao]}`}>
+              <article key={indice} className={`argila flex flex-col rounded-[1.75rem] border-t-4 p-5 ${BORDA[sugestao.secao]}`}>
                 <p className="caixa text-[0.7rem] text-tinta-suave">
                   {bandeira(sugestao.pais)} {sugestao.pais} · {SECOES[sugestao.secao].nome}
                 </p>
@@ -155,7 +155,7 @@ export function Sugestoes({ membroId }: { membroId: string }) {
                   <button
                     type="button"
                     onClick={() => setEscolhida(sugestao)}
-                    className="rounded-full bg-capa px-4 py-2 text-sm font-semibold text-papel hover:bg-capa-escura"
+                    className="rounded-full argila-botao bg-capa px-4 py-2 text-sm font-semibold text-papel hover:bg-capa-escura"
                   >
                     Guardar no livro
                   </button>

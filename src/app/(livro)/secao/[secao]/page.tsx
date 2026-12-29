@@ -58,11 +58,11 @@ export default async function SecaoPage({ params, searchParams }: PageProps<"/se
         {visiveis.length > 0 ? (
           <GradeReceitas receitas={visiveis} />
         ) : (
-          <div className="bg-papel-claro rounded-md border border-dashed border-borda p-8 text-center">
+          <div className="argila rounded-[1.75rem] p-8 text-center">
             <p className="text-tinta-suave">Nenhuma receita aqui ainda.</p>
             <Link
               href={`/nova?secao=${secao}`}
-              className="mt-4 inline-block rounded-full bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura"
+              className="mt-4 inline-block rounded-full argila-botao bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura"
             >
               Adicionar uma receita {secao === "bebidas" ? "de bebida" : secao === "doce" ? "doce" : "salgada"}
             </Link>

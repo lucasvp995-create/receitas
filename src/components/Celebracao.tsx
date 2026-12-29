@@ -198,7 +198,7 @@ export function Celebracao({
           <button
             type="button"
             onClick={fechar}
-            className="flex-1 rounded-full bg-dourado px-5 py-3 font-semibold text-capa-escura hover:brightness-105"
+            className="argila-botao flex-1 rounded-full bg-dourado px-5 py-3 font-semibold text-capa-escura hover:brightness-105"
           >
             Ir para a receita
           </button>

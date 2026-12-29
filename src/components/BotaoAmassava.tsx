@@ -38,10 +38,8 @@ export function BotaoAmassava({
         type="button"
         onClick={alternar}
         aria-pressed={euAgora}
-        className={`caixa rounded-full border-2 transition ${tamanho} ${
-          euAgora
-            ? "amassou border-dourado bg-dourado text-capa"
-            : "border-dourado/70 text-tinta hover:bg-dourado/15"
+        className={`caixa argila-botao rounded-full ${tamanho} ${
+          euAgora ? "amassou bg-dourado text-capa" : "bg-dourado/25 text-tinta hover:bg-dourado/40"
         }`}
       >
         Amassava!

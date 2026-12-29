@@ -19,14 +19,29 @@
   --font-serif: var(--font-fraunces), Georgia, serif;
   --font-titulo: var(--font-jost), "Futura", system-ui, sans-serif;
   --font-sans: var(--font-barlow), system-ui, sans-serif;
+
+  /* Massinha: cantos bem redondos e sombras fofas, como na capa de argila */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.9rem;
+  --radius-lg: 1.1rem;
+  --radius-xl: 1.4rem;
+  --radius-2xl: 1.75rem;
+  --shadow-sm: 0 4px 10px -6px rgb(59 62 84 / 0.3), inset 0 1px 1px rgb(255 255 255 / 0.6);
+  --shadow-md: 0 12px 24px -14px rgb(59 62 84 / 0.45), inset 0 2px 1px rgb(255 255 255 / 0.6);
+  --shadow-lg: 0 18px 36px -16px rgb(59 62 84 / 0.5), inset 0 2px 1px rgb(255 255 255 / 0.6);
 }
 
 :root {
   color-scheme: light;
 }
 
+/* Granulado de massinha: um ruído bem leve por cima das superfícies */
+:root {
+  --granulado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
 body {
-  background: var(--color-papel);
+  background: var(--color-papel) var(--granulado);
   color: var(--color-tinta);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -46,7 +61,57 @@ body {
 }
 
 .campo {
-  @apply w-full rounded-md border border-borda bg-papel-claro px-3 py-2.5 text-base text-tinta outline-none placeholder:text-tinta-suave/60 focus:border-tinta focus:ring-2 focus:ring-dourado/50;
+  @apply w-full rounded-xl border border-borda/70 bg-papel-claro px-3.5 py-2.5 text-base text-tinta outline-none placeholder:text-tinta-suave/60 focus:border-dourado focus:ring-2 focus:ring-dourado/40;
+  /* um buraquinho apertado na massa */
+  box-shadow: inset 0 2px 4px rgb(59 62 84 / 0.12), inset 0 -1px 0 rgb(255 255 255 / 0.8);
+}
+
+/* Massinha --------------------------------------------------------------------
+   Peças "modeladas": luz de cima, sombra embaixo e uma sombra macia no papel. */
+
+/* Uma placa de massinha creme (cartões, caixas) */
+@utility argila {
+  background-color: var(--color-papel-claro);
+  background-image: var(--granulado);
+  box-shadow:
+    0 14px 26px -16px rgb(59 62 84 / 0.45),
+    0 2px 4px -2px rgb(59 62 84 / 0.12),
+    inset 0 2px 1px rgb(255 255 255 / 0.9),
+    inset 0 -4px 8px rgb(140 105 50 / 0.1);
+}
+
+/* Uma placa colorida (capítulos): a cor vem de bg-salgado, bg-doce... */
+@utility argila-cor {
+  background-image: var(--granulado);
+  box-shadow:
+    0 16px 26px -16px rgb(43 45 62 / 0.6),
+    inset 0 3px 2px rgb(255 255 255 / 0.28),
+    inset 0 -6px 12px rgb(0 0 0 / 0.2);
+}
+
+/* Botão gordinho que afunda quando aperta */
+@utility argila-botao {
+  background-image: var(--granulado);
+  box-shadow:
+    0 6px 12px -6px rgb(43 45 62 / 0.55),
+    inset 0 2px 1px rgb(255 255 255 / 0.3),
+    inset 0 -3px 5px rgb(0 0 0 / 0.25);
+  transition: transform 0.12s, box-shadow 0.12s, background-color 0.15s;
+  &:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow:
+      0 2px 4px -2px rgb(43 45 62 / 0.5),
+      inset 0 1px 1px rgb(255 255 255 / 0.2),
+      inset 0 -1px 3px rgb(0 0 0 / 0.25);
+  }
+}
+
+/* Letras em relevo, como as do título da capa */
+@utility relevo {
+  text-shadow:
+    0 -1px 0 rgb(255 255 255 / 0.55),
+    0 2px 0 rgb(0 0 0 / 0.14),
+    0 4px 6px rgb(0 0 0 / 0.12);
 }
 
 /* O botão Amassava! dá uma amassadinha quando ligado. */
@@ -148,6 +213,12 @@ body {
 @media print {
   body {
     background: white;
+  }
+  .argila,
+  .argila-cor,
+  .argila-botao {
+    box-shadow: none;
+    background-image: none;
   }
   * {
     -webkit-print-color-adjust: exact;

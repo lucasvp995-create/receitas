@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
-import { Capa } from "@/components/Capa";
+import { Capa, Plaquinha } from "@/components/Capa";
 import { ReceitaImpressa } from "@/components/ReceitaImpressa";
 import { receitasParaImprimir } from "@/lib/dados";
 import { bandeira, eSecao, SECOES, type Secao } from "@/lib/livro";
@@ -20,7 +20,7 @@ export default async function ImprimirPage({ searchParams }: PageProps<"/imprimi
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="bg-papel-claro mb-8 rounded-2xl border border-borda px-5 py-6 shadow-sm print:hidden sm:px-8">
+      <div className="argila mb-8 rounded-[2rem] px-5 py-6 print:hidden sm:px-8">
         <h1 className="caixa text-2xl text-salgado">Imprimir o livro</h1>
         <p className="mt-1 text-tinta-suave">
           Cada receita começa numa página nova. No celular ou no computador, escolha “Salvar como PDF” na tela de impressão
@@ -34,15 +34,13 @@ export default async function ImprimirPage({ searchParams }: PageProps<"/imprimi
         </div>
         <BotaoImprimir
           rotulo={`Imprimir ${receitas.length} ${receitas.length === 1 ? "receita" : "receitas"}`}
-          className="mt-5 rounded-full bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura"
+          className="mt-5 rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura"
         />
       </div>
 
       <div className="mx-auto max-w-sm print:mt-20 print:max-w-md">
         <Capa>
-          <p className="caixa text-xs tracking-[0.2em]">
-            {escolhida ? SECOES[escolhida].nome : `${receitas.length} receitas`}
-          </p>
+          <Plaquinha>{escolhida ? SECOES[escolhida].nome : `${receitas.length} receitas`}</Plaquinha>
         </Capa>
       </div>
 

@@ -3,9 +3,9 @@ import Link from "next/link";
 import { bandeira, formatarTempo, SECOES, type ResumoReceita } from "@/lib/livro";
 
 const FUNDO_SEM_FOTO = {
-  salgado: "bg-salgado/15 text-salgado",
-  doce: "bg-doce/15 text-doce",
-  bebidas: "bg-bebidas/15 text-bebidas",
+  salgado: "bg-salgado",
+  doce: "bg-doce",
+  bebidas: "bg-bebidas",
 };
 
 export function CartaoReceita({ receita }: { receita: ResumoReceita }) {
@@ -13,9 +13,9 @@ export function CartaoReceita({ receita }: { receita: ResumoReceita }) {
   return (
     <Link
       href={`/receita/${receita.id}`}
-      className="group overflow-hidden rounded-md border border-borda bg-papel-claro transition hover:-translate-y-0.5 hover:border-tinta/30 hover:shadow-md"
+      className="argila group overflow-hidden rounded-[1.5rem] p-1.5 transition hover:-translate-y-0.5 active:translate-y-px"
     >
-      <div className="relative aspect-[4/3] overflow-hidden">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-[1.1rem] shadow-[inset_0_2px_6px_rgb(0_0_0/0.15)]">
         {receita.foto_capa ? (
           <Image
             src={receita.foto_capa}
@@ -26,14 +26,14 @@ export function CartaoReceita({ receita }: { receita: ResumoReceita }) {
           />
         ) : (
           <div
-            className={`flex h-full items-center justify-center font-display text-6xl font-black ${FUNDO_SEM_FOTO[receita.secao]}`}
+            className={`argila-cor relevo flex h-full items-center justify-center rounded-[1.1rem] font-display text-6xl font-black text-papel-claro ${FUNDO_SEM_FOTO[receita.secao]}`}
             style={{ fontVariationSettings: '"SOFT" 100' }}
           >
             {receita.titulo.charAt(0).toUpperCase()}
           </div>
         )}
       </div>
-      <div className="p-3">
+      <div className="px-2 pb-2 pt-2.5">
         <h3 className="caixa text-[0.95rem] leading-snug">{receita.titulo}</h3>
         <p className="mt-1 text-sm text-tinta-suave">
           {bandeira(receita.pais)} {receita.pais}

@@ -21,7 +21,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
           placeholder="Nome, ingrediente ou país…"
           className="campo"
         />
-        <button className="shrink-0 rounded-lg bg-capa px-4 font-semibold text-papel hover:bg-capa-escura">Buscar</button>
+        <button className="argila-botao shrink-0 rounded-full bg-capa px-4 font-semibold text-papel hover:bg-capa-escura">Buscar</button>
       </form>
 
       {termo && (

@@ -48,7 +48,7 @@ export function NovaVersao({ receitaId, membroId }: { receitaId: string; membroI
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="rounded-full bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura"
+        className="rounded-full argila-botao bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura"
       >
         Fiz essa receita!
       </button>
@@ -56,7 +56,7 @@ export function NovaVersao({ receitaId, membroId }: { receitaId: string; membroI
   }
 
   return (
-    <form onSubmit={postar} className="w-full rounded-lg border border-borda bg-papel-claro p-4 sm:p-5">
+    <form onSubmit={postar} className="argila w-full rounded-[1.75rem] p-4 sm:p-5">
       <p className="caixa mb-3 text-xs">Mostra como ficou</p>
       <div className="flex flex-col gap-4 sm:flex-row">
         {foto ? (
@@ -100,7 +100,7 @@ export function NovaVersao({ receitaId, membroId }: { receitaId: string; membroI
           <div className="flex items-center gap-2">
             <button
               disabled={!foto || postando}
-              className="rounded-full bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura disabled:opacity-50"
+              className="rounded-full argila-botao bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura disabled:opacity-50"
             >
               {postando ? "Postando…" : "Postar"}
             </button>

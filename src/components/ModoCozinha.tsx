@@ -203,7 +203,7 @@ export function ModoCozinha({
     <button
       type="button"
       onClick={() => setAberto(true)}
-      className={`caixa flex items-center gap-2 rounded-full px-5 py-2.5 text-xs text-papel shadow-sm transition hover:brightness-110 ${FUNDO[secao]}`}
+      className={`caixa argila-botao flex items-center gap-2 rounded-full px-5 py-2.5 text-xs text-papel hover:brightness-110 ${FUNDO[secao]}`}
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
         <path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z M2 11h2 M20 11h2" strokeLinejoin="round" strokeLinecap="round" />
@@ -303,7 +303,7 @@ export function ModoCozinha({
                   <h2 className={`caixa text-sm ${corTexto}`}>Antes de começar</h2>
                   <p className="mt-1 font-serif text-2xl">Separe os ingredientes</p>
                 </div>
-                <div className="flex items-center gap-1 rounded-full border border-borda bg-papel-claro p-1" role="group" aria-label="Ajustar porções">
+                <div className="flex items-center gap-1 rounded-full bg-papel-escuro/70 p-1 shadow-[inset_0_2px_4px_rgb(59_62_84/0.15)]" role="group" aria-label="Ajustar porções">
                   <button type="button" className={botaoRedondo} aria-label="Menos" disabled={porcoes ? pessoas <= 1 : multiplo <= 0} onClick={() => (porcoes ? setPessoas((p) => p - 1) : setMultiplo((m) => m - 1))}>−</button>
                   <span className="caixa min-w-28 text-center text-xs" aria-live="polite">{rotuloPorcoes}</span>
                   <button type="button" className={botaoRedondo} aria-label="Mais" disabled={porcoes ? pessoas >= 99 : multiplo >= MULTIPLOS.length - 1} onClick={() => (porcoes ? setPessoas((p) => p + 1) : setMultiplo((m) => m + 1))}>+</button>
@@ -412,7 +412,7 @@ export function ModoCozinha({
               type="button"
               onClick={() => ir(-1)}
               disabled={tela === 0}
-              className="caixa flex-1 rounded-2xl border border-borda py-4 text-sm hover:bg-papel-escuro disabled:opacity-30"
+              className="caixa argila argila-botao flex-1 rounded-2xl py-4 text-sm hover:bg-papel-escuro disabled:opacity-30"
             >
               ← Voltar
             </button>
@@ -421,7 +421,7 @@ export function ModoCozinha({
                 {tela === 0 ? "Começar" : tela === passos.length ? "Terminei" : "Próximo passo →"}
               </button>
             ) : (
-              <button type="button" onClick={() => { setAberto(false); setTela(0); }} className="caixa flex-[2] rounded-2xl bg-capa py-4 text-sm text-papel">
+              <button type="button" onClick={() => { setAberto(false); setTela(0); }} className="caixa argila-botao flex-[2] rounded-2xl bg-capa py-4 text-sm text-papel">
                 Fechar
               </button>
             )}
