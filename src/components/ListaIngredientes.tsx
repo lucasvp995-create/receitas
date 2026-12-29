@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { porNaLista, trocarIngrediente, type ResultadoTrocar } from "@/lib/acoes";
 import { eSubtitulo } from "@/lib/livro";
+import { guardarRegiao, regiaoDoAparelho, REGIOES, type Regiao } from "@/lib/regiao";
 import { escalarLinha, formatarQuantidade } from "@/lib/porcoes";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
@@ -38,7 +39,11 @@ export function ListaIngredientes({
   const [multiplo, setMultiplo] = useState(1);
   const fator = porcoes ? pessoas / porcoes : MULTIPLOS[multiplo];
   const [aberta, setAberta] = useState<number | null>(null);
-  const [respostas, setRespostas] = useState<Record<number, ResultadoTrocar | "pensando">>({});
+  // Respostas por "ingrediente:região", para não perguntar de novo ao trocar de país.
+  const [respostas, setRespostas] = useState<Record<string, ResultadoTrocar | "pensando">>({});
+  const [regiao, setRegiao] = useState<Regiao>("brasil");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage só existe no navegador
+  useEffect(() => setRegiao(regiaoDoAparelho()), []);
   const linhaDe = (indice: number) => trocas[indice] ?? ingredientes[indice];
   const colunas = ingredientes.length > 10 ? "sm:columns-3" : ingredientes.length > 4 ? "sm:columns-2" : "";
 
@@ -57,16 +62,27 @@ export function ListaIngredientes({
       return;
     }
     setAberta(indice);
-    const atual = respostas[indice];
-    if (atual === "pensando" || (atual && "trocas" in atual)) return;
-    buscarTrocas(indice);
+    buscarSeFaltar(indice, regiao);
   }
 
-  function buscarTrocas(indice: number) {
-    setRespostas((r) => ({ ...r, [indice]: "pensando" }));
-    trocarIngrediente(receitaId, indice)
+  function buscarSeFaltar(indice: number, onde: Regiao) {
+    const atual = respostas[`${indice}:${onde}`];
+    if (atual === "pensando" || (atual && "trocas" in atual)) return;
+    buscarTrocas(indice, onde);
+  }
+
+  function buscarTrocas(indice: number, onde: Regiao) {
+    const chave = `${indice}:${onde}`;
+    setRespostas((r) => ({ ...r, [chave]: "pensando" }));
+    trocarIngrediente(receitaId, indice, onde)
       .catch(() => ({ erro: "Não consegui pensar em trocas agora. Tente de novo." }))
-      .then((resultado) => setRespostas((r) => ({ ...r, [indice]: resultado })));
+      .then((resultado) => setRespostas((r) => ({ ...r, [chave]: resultado })));
+  }
+
+  function mudarRegiao(indice: number, onde: Regiao) {
+    setRegiao(onde);
+    guardarRegiao(onde);
+    buscarSeFaltar(indice, onde);
   }
 
   const rotulo = porcoes
@@ -161,14 +177,16 @@ export function ListaIngredientes({
               )}
               {aberta === indice && (
                 <PainelTroca
-                  resposta={respostas[indice]}
+                  resposta={respostas[`${indice}:${regiao}`]}
                   secao={secao}
+                  regiao={regiao}
+                  aoMudarRegiao={(onde) => mudarRegiao(indice, onde)}
                   escolhida={trocas[indice]}
                   aoEscolher={(nova) => {
                     aoTrocar?.(indice, nova);
                     setAberta(null);
                   }}
-                  aoTentarDeNovo={() => buscarTrocas(indice)}
+                  aoTentarDeNovo={() => buscarTrocas(indice, regiao)}
                 />
               )}
             </li>
@@ -230,18 +248,38 @@ export function ListaIngredientes({
 function PainelTroca({
   resposta,
   secao,
+  regiao,
+  aoMudarRegiao,
   escolhida,
   aoEscolher,
   aoTentarDeNovo,
 }: {
   resposta: ResultadoTrocar | "pensando" | undefined;
   secao: keyof typeof COR;
+  regiao: Regiao;
+  aoMudarRegiao: (regiao: Regiao) => void;
   escolhida?: string;
   aoEscolher: (linha: string) => void;
   aoTentarDeNovo: () => void;
 }) {
   return (
     <div className="argila-cor mt-1 mb-3 ml-7 rounded-2xl bg-papel-escuro/60 p-3 text-sm print:hidden" aria-live="polite">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-tinta-suave" role="group" aria-label="Onde você compra">
+        <span>Fácil de achar no</span>
+        {(Object.keys(REGIOES) as Regiao[]).map((onde) => (
+          <button
+            key={onde}
+            type="button"
+            onClick={() => aoMudarRegiao(onde)}
+            aria-pressed={regiao === onde}
+            className={`rounded-full px-2.5 py-1 font-semibold transition ${
+              regiao === onde ? `${FUNDO[secao]} text-papel` : "bg-papel/70 hover:text-tinta"
+            }`}
+          >
+            {REGIOES[onde].nome}
+          </button>
+        ))}
+      </div>
       {!resposta || resposta === "pensando" ? (
         <p className="flex items-center gap-2 text-tinta-suave">
           <span aria-hidden className={`size-2 animate-pulse rounded-full ${FUNDO[secao]}`} />

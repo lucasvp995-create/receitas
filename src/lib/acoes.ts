@@ -9,6 +9,7 @@ import { eAvatarFamilia } from "@/components/AvataresFamilia";
 import { ErroImportacao, fotosDoLink, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
+import { eRegiao } from "@/lib/regiao";
 import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
 
 export type DadosReceita = {
@@ -219,8 +220,9 @@ export type ResultadoTrocar = { trocas: OpcaoTroca[] } | { erro: string };
 // Sugestões para trocar um ingrediente. A troca escolhida vale só para quem está
 // cozinhando (fica na tela); a receita da família não muda. Respostas já dadas ficam
 // guardadas em "trocas" e voltam de graça para quem pedir a mesma troca depois.
-export async function trocarIngrediente(receitaId: string, indice: number): Promise<ResultadoTrocar> {
+export async function trocarIngrediente(receitaId: string, indice: number, onde: string): Promise<ResultadoTrocar> {
   await getMembro();
+  const regiao = eRegiao(onde) ? onde : "brasil";
   const supabase = await createClient();
   const { data: receita } = await supabase
     .from("receitas")
@@ -236,6 +238,7 @@ export async function trocarIngrediente(receitaId: string, indice: number): Prom
     .select("opcoes")
     .eq("receita_id", receitaId)
     .eq("ingrediente", linha)
+    .eq("regiao", regiao)
     .maybeSingle();
   if (Array.isArray(guardada?.opcoes)) return { trocas: guardada.opcoes as OpcaoTroca[] };
 
@@ -245,9 +248,10 @@ export async function trocarIngrediente(receitaId: string, indice: number): Prom
       ingredientes: receita.ingredientes,
       passos: receita.passos,
       linha,
+      regiao,
     });
     if (trocas.length) {
-      await supabase.from("trocas").insert({ receita_id: receitaId, ingrediente: linha, opcoes: trocas });
+      await supabase.from("trocas").insert({ receita_id: receitaId, ingrediente: linha, regiao, opcoes: trocas });
     }
     return { trocas };
   } catch (erro) {
