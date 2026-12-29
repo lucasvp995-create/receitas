@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { FormularioReceita } from "@/components/FormularioReceita";
+import { ImportarLote } from "@/components/ImportarLote";
+import { separarReceitas, type ReceitaDoDocumento } from "@/lib/documentoGrande";
 import { importarReceita } from "@/lib/acoes";
 import { emBase64, reduzirFoto } from "@/lib/fotos";
 import { ErroDocumento, lerDocx } from "@/lib/documento";
@@ -31,6 +33,8 @@ export function Importador({ membroId }: { membroId: string }) {
   const [achadas, setAchadas] = useState<Rascunho[] | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [lendo, iniciar] = useTransition();
+  // Um documento com várias receitas, cada uma com seu título (o livro da família no Word).
+  const [lote, setLote] = useState<ReceitaDoDocumento[] | null>(null);
 
   function escolherFotos(evento: React.ChangeEvent<HTMLInputElement>) {
     const novas = [...(evento.target.files ?? [])].map((arquivo) => ({
@@ -47,6 +51,17 @@ export function Importador({ membroId }: { membroId: string }) {
     iniciar(async () => {
       let entrada: Entrada;
       if (modo === "documento" && documento) {
+        try {
+          const receitas = /\.docx$/i.test(documento.name)
+            ? separarReceitas(new Uint8Array(await documento.arrayBuffer()))
+            : [];
+          if (receitas.length > 1) {
+            setLote(receitas);
+            return;
+          }
+        } catch {
+          // Sem títulos que separem as receitas: segue lendo o documento como uma receita só.
+        }
         try {
           entrada = await lerDocumento(documento);
         } catch (falha) {
@@ -80,6 +95,10 @@ export function Importador({ membroId }: { membroId: string }) {
         setErro("A leitura demorou demais e foi interrompida. Tente de novo, ou cole só o trecho da receita na aba Texto.");
       }
     });
+  }
+
+  if (lote) {
+    return <ImportarLote membroId={membroId} receitas={lote} aoVoltar={() => setLote(null)} />;
   }
 
   if (rascunho) {

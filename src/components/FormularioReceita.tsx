@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useTransition } from "react";
-import { criarReceita, editarReceita, type DadosReceita } from "@/lib/acoes";
+import Link from "next/link";
+import { useRef, useState, useTransition } from "react";
+import { criarReceita, editarReceita, procurarParecidas, type DadosReceita } from "@/lib/acoes";
+import type { Parecida } from "@/lib/parecidas";
 import {
   CATEGORIAS,
   DIFICULDADES,
@@ -51,6 +53,10 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
   const [semFoto, setSemFoto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
+  // Receitas do livro iguais ou parecidas com esta nova; quem adiciona decide.
+  const [parecidas, setParecidas] = useState<Parecida[] | null>(null);
+  const mesmoAssim = useRef(false);
+  const formulario = useRef<HTMLFormElement>(null);
   const [tempo, setTempo] = useState(inicial?.tempo_minutos ? String(inicial.tempo_minutos) : "");
   // Os ingredientes como vieram, para as porções de "base"; o que se vê e se guarda
   // é recalculado para "porcoes" quando "ajustar" está ligado.
@@ -98,6 +104,14 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
     setErro(null);
 
     iniciar(async () => {
+      if (!receita && !mesmoAssim.current) {
+        const { parecidas: achadas } = await procurarParecidas(campo("titulo"), ingredientes).catch(() => ({ parecidas: [] }));
+        if (achadas.length) {
+          setParecidas(achadas);
+          return;
+        }
+      }
+
       let fotoCapa = previa && !foto ? previa : null;
       if (foto) {
         try {
@@ -143,7 +157,7 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
   const corSecao = { salgado: "peer-checked:border-salgado peer-checked:bg-salgado/10 peer-checked:text-salgado", doce: "peer-checked:border-doce peer-checked:bg-doce/10 peer-checked:text-doce", bebidas: "peer-checked:border-bebidas peer-checked:bg-bebidas/10 peer-checked:text-bebidas" };
 
   return (
-    <form onSubmit={enviar} className="space-y-6">
+    <form ref={formulario} onSubmit={enviar} className="space-y-6">
       <div>
         <label htmlFor="titulo" className={rotulo}>Nome da receita</label>
         <input id="titulo" name="titulo" required defaultValue={inicial?.titulo} placeholder="Ex.: Carbonara do vô" className="campo text-lg font-semibold" />
@@ -350,7 +364,46 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
 
       {erro && <p role="alert" className="rounded-lg bg-salgado/10 px-4 py-3 text-salgado">{erro}</p>}
 
-      <div className="flex items-center gap-3 border-t border-borda pt-5">
+      {parecidas?.length ? (
+        <div role="alert" className="rounded-lg border-2 border-dourado bg-dourado/10 px-4 py-4">
+          <p className="font-semibold">
+            {parecidas.some((p) => p.tipo === "igual")
+              ? "Essa receita já está no livro."
+              : parecidas.length === 1
+                ? "O livro já tem uma receita muito parecida."
+                : "O livro já tem receitas muito parecidas."}
+          </p>
+          <ul className="mt-2 space-y-1">
+            {parecidas.map((parecida) => (
+              <li key={parecida.id}>
+                <Link href={`/receita/${parecida.id}`} target="_blank" className="font-semibold underline">
+                  {parecida.titulo}
+                </Link>
+                <span className="text-tinta-suave"> · {parecida.tipo === "igual" ? "mesmo nome" : "parecida"}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button type="button" onClick={aoCancelar ?? (() => history.back())} className="rounded-full border-2 border-borda bg-papel-claro px-5 py-2.5 font-semibold hover:bg-papel-escuro">
+              Descartar esta
+            </button>
+            <button
+              type="button"
+              disabled={salvando}
+              onClick={() => {
+                mesmoAssim.current = true;
+                setParecidas(null);
+                formulario.current?.requestSubmit();
+              }}
+              className="rounded-full argila-botao bg-capa px-5 py-2.5 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60"
+            >
+              Guardar mesmo assim
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className={`flex items-center gap-3 border-t border-borda pt-5 ${parecidas?.length ? "hidden" : ""}`}>
         <button disabled={salvando} className="rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura disabled:opacity-60">
           {salvando ? "Salvando…" : receita ? "Salvar alterações" : "Guardar no livro"}
         </button>
