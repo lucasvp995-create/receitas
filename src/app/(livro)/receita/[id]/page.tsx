@@ -10,6 +10,7 @@ import { Celebracao } from "@/components/Celebracao";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
 import { EscolherTipo } from "@/components/EscolherTipo";
 import { IngredientesDaReceita } from "@/components/IngredientesDaReceita";
+import { MudarCapa } from "@/components/MudarCapa";
 import { contarMinhasReceitas, getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
 import {
   bandeira,
@@ -85,6 +86,14 @@ export default async function ReceitaPage({ params, searchParams }: PageProps<"/
           )}
         </div>
       )}
+      <div className="flex justify-center px-5 pt-4 sm:px-12">
+        <MudarCapa
+          receitaId={receita.id}
+          membroId={membro.id}
+          temCapa={Boolean(receita.foto_capa)}
+          fotosDaFamilia={familia.versoes.map((versao) => versao.foto_url).filter((foto) => foto !== receita.foto_capa)}
+        />
+      </div>
 
       <div className="px-5 py-8 sm:px-12 sm:py-12">
         {receita.descricao && <Introducao texto={receita.descricao} cor={cor} />}

@@ -13,7 +13,7 @@ import { clienteIa, guardarCapa, guardarFotoDoDocumento, type FotoDoc } from "@/
 // o app saber que pode trocá-la pela primeira foto que alguém da família postar.
 
 type Prato = { titulo: string; descricao?: string | null; pais?: string | null; ingredientes?: string[] };
-type Candidata = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" };
+export type Candidata = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" };
 
 const Busca = z.object({
   wikimedia: z.string(),
@@ -64,9 +64,8 @@ async function noPexels(busca: string): Promise<Candidata[]> {
     .map((foto) => ({ miniatura: foto.src!.medium!, grande: foto.src!.large!, fonte: "pexels" as const }));
 }
 
-export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string, prato: Prato): Promise<string | null> {
-  const ia = clienteIa();
-  const sobre = [
+function sobreOPrato(prato: Prato) {
+  return [
     `Prato: ${prato.titulo}`,
     prato.descricao ? `Descrição: ${prato.descricao}` : "",
     prato.pais ? `País: ${prato.pais}` : "",
@@ -74,28 +73,36 @@ export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string
   ]
     .filter(Boolean)
     .join("\n");
+}
 
-  const busca = await ia.beta.messages.parse({
+// Fotos do prato na internet, as melhores primeiro, das duas fontes intercaladas.
+export async function candidatasDoPrato(prato: Prato, quantas = 10): Promise<Candidata[]> {
+  const busca = await clienteIa().beta.messages.parse({
     model: "claude-haiku-5-5",
     max_tokens: 1000,
     output_config: { effort: "low", format: betaZodOutputFormat(Busca) },
     system:
       "Você escreve buscas de fotos para achar uma foto do prato pronto. wikimedia: o nome mais comum do prato em inglês ou no idioma de origem, 1 a 3 palavras (ex.: \"sfiha\", \"feijoada\", \"pastel de nata\"). pexels: 2 a 4 palavras em inglês que descrevam a aparência do prato (ex.: \"meat flatbread\", \"black bean stew\").",
-    messages: [{ role: "user", content: sobre }],
+    messages: [{ role: "user", content: sobreOPrato(prato) }],
   });
   const termos = busca.parsed_output;
-  if (!termos) return null;
-
+  if (!termos) return [];
   const [wikimedia, pexels] = await Promise.all([noWikimedia(termos.wikimedia), noPexels(termos.pexels)]);
-  // Intercala as duas fontes para a IA ver as melhores de cada uma.
   const candidatas: Candidata[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     if (pexels[i]) candidatas.push(pexels[i]);
     if (wikimedia[i]) candidatas.push(wikimedia[i]);
   }
+  return candidatas.slice(0, quantas);
+}
+
+export async function fotoIlustrativa(supabase: SupabaseClient, membroId: string, prato: Prato): Promise<string | null> {
+  const ia = clienteIa();
+  const sobre = sobreOPrato(prato);
+  const candidatas = await candidatasDoPrato(prato);
   // Baixamos as miniaturas aqui: se uma não abrir, ela só fica de fora.
   const baixadas = await Promise.all(
-    candidatas.slice(0, 10).map(async (candidata) => {
+    candidatas.map(async (candidata) => {
       const resposta = await fetch(candidata.miniatura, {
         headers: { "User-Agent": AGENTE },
         signal: AbortSignal.timeout(10_000),
@@ -147,12 +154,56 @@ export async function escolherCapa(
     const capa = await guardarFotoDoDocumento(supabase, membroId, fotoDoDocumento).catch(() => null);
     if (capa) return capa;
   }
-  if (fotosDoLink.length) {
-    const capa = await guardarCapa(supabase, membroId, fotosDoLink).catch(() => null);
+  // Capa de TikTok e Instagram muitas vezes é um rosto ou um texto: só serve se mostrar o prato.
+  const doLink = fotosDoLink.filter((foto) => !eFotoDeRedeSocial(foto));
+  for (const foto of fotosDoLink.filter(eFotoDeRedeSocial).slice(0, 1)) {
+    if (await mostraOPrato(foto, prato).catch(() => false)) doLink.unshift(foto);
+  }
+  if (doLink.length) {
+    const capa = await guardarCapa(supabase, membroId, doLink).catch(() => null);
     if (capa) return capa;
   }
   return fotoIlustrativa(supabase, membroId, prato).catch((erro) => {
     console.error("foto ilustrativa", erro);
     return null;
   });
+}
+
+// Fotos que vêm do TikTok ou do Instagram (capas de post).
+export function eFotoDeRedeSocial(endereco: string) {
+  try {
+    return /(tiktokcdn|muscdn|cdninstagram|fbcdn)/.test(new URL(endereco).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const Veredito = z.object({ mostra_o_prato: z.boolean() });
+
+// A foto mostra este prato pronto, com clareza? (Haiku, uma fração de centavo.)
+export async function mostraOPrato(endereco: string, prato: Prato): Promise<boolean> {
+  const resposta = await fetch(endereco, { headers: { "User-Agent": AGENTE }, signal: AbortSignal.timeout(10_000) }).catch(
+    () => null,
+  );
+  const tipo = resposta?.headers.get("content-type")?.split(";")[0].trim() ?? "";
+  if (!resposta?.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) return false;
+  const dados = Buffer.from(await resposta.arrayBuffer());
+  if (dados.length > 3_700_000) return false;
+  const veredito = await clienteIa().beta.messages.parse({
+    model: "claude-haiku-5-5",
+    max_tokens: 1000,
+    output_config: { effort: "low", format: betaZodOutputFormat(Veredito) },
+    system:
+      "Você confere a foto de capa de uma receita num livro de receitas de família. mostra_o_prato = true só se a foto mostra o prato pronto com clareza, como capa de livro de receitas (um título pequeno por cima pode). false se mostra principalmente uma pessoa, um texto grande, a receita escrita, uma planilha ou tela, ingredientes crus, ou outro prato.",
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: tipo as "image/jpeg" | "image/png" | "image/webp", data: dados.toString("base64") } },
+          { type: "text", text: `Prato: ${prato.titulo}` },
+        ],
+      },
+    ],
+  });
+  return veredito.parsed_output?.mostra_o_prato === true;
 }

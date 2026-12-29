@@ -99,9 +99,10 @@ Regras:
 - dicas: segredos, substituições e sugestões que a fonte der, em texto corrido; null se não houver.
 - credito: quem criou a receita, como deve aparecer em "Receita de …": o nome do chef, do canal do vídeo, do autor do blog (o "author" do JSON-LD) ou do livro, como "Joshua Weissman", "Rita Lobo" ou "Panelinha". Use o nome da pessoa em vez do nome do site quando a fonte der os dois. null se a fonte não disser (texto colado ou foto sem autor).
 - Ignore propagandas, comentários de leitores e histórias que não sejam da receita.
+- Capa de post do TikTok ou do Instagram, marcada [Foto 1]: use foto_do_prato = 1 só se ela mostra o prato pronto com clareza (pode ter um título pequeno por cima). Use null se ela mostra principalmente uma pessoa, um texto grande, ingredientes crus ou a receita escrita.
 - Mais de uma receita: se a fonte ensina várias receitas completas (um vídeo com entrada, prato e sobremesa, "3 molhos para massa", um post com vários drinks), devolva cada uma como um item separado de "receitas", na ordem em que aparecem, cada uma com seus próprios ingredientes e passos. Uma receita com partes (massa e recheio, bolo e cobertura) é uma receita só. No máximo ${MAXIMO_RECEITAS}.
 - Só conta como receita o que a fonte ensina de fato, com ingredientes e modo de fazer. Ignore pratos só citados, mostrados de passagem ou anunciados para outro vídeo, e ignore partes do vídeo sobre outros assuntos (viagem, conversa, produtos, rotina).
-- foto_do_prato: quando a fonte é um documento com fotos marcadas no texto como [Foto N], o número N da foto que mostra ESTE prato pronto (a que serviria de capa). Use null se nenhuma foto mostra o prato pronto (foto da página escrita, de ingredientes soltos, logotipo) e sempre que a fonte não tiver fotos numeradas.
+- foto_do_prato: quando a fonte é um documento com fotos marcadas no texto como [Foto N], o número N da foto que mostra ESTE prato pronto (a que serviria de capa). Use null se nenhuma foto mostra o prato pronto: print de planilha, tabela, tela de celular ou de site, foto de texto ou da página escrita, ingredientes soltos, logotipo e sempre que a fonte não tiver fotos numeradas.
 - Se a fonte não tiver nenhuma receita, devolva "receitas" vazia.`;
 
 const PEDIDO_QUAL = (qual: string) =>
@@ -509,7 +510,7 @@ async function lerRedeSocial(url: URL): Promise<{ conteudo: Anthropic.Beta.BetaC
       ...(imagem ? [{ type: "image" as const, source: { type: "base64" as const, ...imagem } }] : []),
       {
         type: "text",
-        text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem é a capa do post; ela pode ter a receita escrita." : ""}${falada ? `\n\nTranscrição do que é falado no vídeo:\n${falada}` : ""}`,
+        text: `Fonte: ${url}\n\n${post.texto}${imagem ? "\n\nA imagem [Foto 1] é a capa do post; ela pode ter a receita escrita." : ""}${falada ? `\n\nTranscrição do que é falado no vídeo:\n${falada}` : ""}`,
       },
     ],
     fotos: post.imagem ? [post.imagem] : [],
@@ -692,6 +693,11 @@ export async function lerReceita(entrada: Entrada): Promise<Lida> {
     credito: lida.credito?.trim().slice(0, 120) || null,
     origem: "importada",
   }));
+  // A capa do TikTok ou do Instagram só vira capa se a IA viu o prato pronto nela;
+  // senão a receita ganha a foto ilustrativa do prato.
+  if (entrada.tipo === "link" && eRedeSocial(verificarLink(entrada.url)) && !lidas.some((lida) => lida.foto_do_prato === 1)) {
+    fotos = [];
+  }
   const fotoDoPrato = lidas.map((lida) => {
     const indice = (lida.foto_do_prato ?? 0) - 1;
     return indice >= 0 && fotosDoc[indice] ? indice : null;

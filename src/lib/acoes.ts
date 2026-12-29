@@ -6,8 +6,15 @@ import { getMembro, gostoDaFamilia } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 import { eIlustracao } from "@/components/Ilustracoes";
 import { eAvatarFamilia } from "@/components/AvataresFamilia";
-import { ErroImportacao, fotosDoLink, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
-import { escolherCapa, fotoIlustrativa } from "@/lib/ilustrar";
+import {
+  ErroImportacao,
+  fotosDoLink,
+  guardarCapa,
+  lerReceita,
+  mensagemDaIa,
+  type Entrada,
+} from "@/lib/importar";
+import { candidatasDoPrato, escolherCapa, fotoIlustrativa } from "@/lib/ilustrar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
 import { eRegiao } from "@/lib/regiao";
@@ -224,6 +231,106 @@ export async function buscarCapasQueFaltam(pular: string[]): Promise<ResultadoCa
 
   if (achadas) revalidatePath("/", "layout");
   return { tentadas: fila.map((receita) => receita.id), achadas, bloqueadas, restam: fila.length === 6 };
+}
+
+// Mudar a capa ----------------------------------------------------------------------
+// Qualquer pessoa da família muda a capa de qualquer receita (0009_mudar_capa.sql);
+// sem esse arquivo, só quem adicionou a receita.
+
+export type ResultadoCapa = { erro: string } | { capa: string };
+
+async function mudarCapaPara(receitaId: string, foto: string): Promise<ResultadoCapa> {
+  const membro = await getMembro();
+  const supabase = await createClient();
+  const { data: posta, error } = await supabase.rpc("mudar_capa", { receita: receitaId, foto });
+  if (posta === true) {
+    revalidatePath("/", "layout");
+    return { capa: foto };
+  }
+  if (error) {
+    // Sem o 0009: dá certo se a receita é da própria pessoa.
+    const { data } = await supabase
+      .from("receitas")
+      .update({ foto_capa: foto })
+      .eq("id", receitaId)
+      .eq("autor_id", membro.id)
+      .select("id");
+    if (data?.length) {
+      revalidatePath("/", "layout");
+      return { capa: foto };
+    }
+    return { erro: "Só quem adicionou a receita pode mudar a capa, até o arquivo 0009_mudar_capa.sql rodar no Supabase." };
+  }
+  return { erro: "Não consegui mudar a capa. Tente de novo." };
+}
+
+// Uma foto que a pessoa acabou de enviar (no Storage dela) ou uma foto da família na receita.
+export async function porCapaDaFamilia(receitaId: string, foto: string): Promise<ResultadoCapa> {
+  return mudarCapaPara(receitaId, foto);
+}
+
+export type OpcaoCapa = { miniatura: string; grande: string; fonte: "pexels" | "wikimedia" | "link" };
+
+const HOSTS_DE_FOTO = { pexels: /^images\.pexels\.com$/, wikimedia: /^(upload|thumb)\.wikimedia\.org$/ };
+
+// "Buscar fotos desta receita": fotos do link de origem e fotos do prato na internet, para escolher.
+export async function opcoesDeCapa(receitaId: string): Promise<{ erro: string } | { opcoes: OpcaoCapa[] }> {
+  await getMembro();
+  const supabase = await createClient();
+  const { data: receita } = await supabase
+    .from("receitas")
+    .select("titulo, descricao, pais, ingredientes, fonte_url")
+    .eq("id", receitaId)
+    .maybeSingle();
+  if (!receita) return { erro: "Não achei essa receita." };
+  try {
+    const [doLink, daInternet] = await Promise.all([
+      receita.fonte_url ? fotosDoLink(receita.fonte_url).catch((): string[] => []) : Promise.resolve<string[]>([]),
+      candidatasDoPrato(receita, 12),
+    ]);
+    // Do YouTube vêm duas miniaturas do mesmo vídeo: basta a primeira.
+    const opcoes: OpcaoCapa[] = [
+      ...doLink.slice(0, 1).map((url) => ({ miniatura: url, grande: url, fonte: "link" as const })),
+      ...daInternet,
+    ];
+    if (!opcoes.length) return { erro: "Não achei fotos desse prato. Tente enviar uma foto sua." };
+    return { opcoes };
+  } catch (erro) {
+    if (erro instanceof ErroImportacao) return { erro: erro.message };
+    console.error("opcoes de capa", erro);
+    return { erro: "Não consegui buscar fotos agora. Tente de novo." };
+  }
+}
+
+export async function porCapaDaInternet(receitaId: string, opcao: OpcaoCapa): Promise<ResultadoCapa> {
+  const membro = await getMembro();
+  const supabase = await createClient();
+  let aceita = false;
+  try {
+    const host = new URL(opcao.grande).hostname;
+    if (opcao.fonte === "link") {
+      const { data: receita } = await supabase.from("receitas").select("fonte_url").eq("id", receitaId).maybeSingle();
+      aceita = Boolean(receita?.fonte_url && (await fotosDoLink(receita.fonte_url).catch((): string[] => [])).includes(opcao.grande));
+    } else {
+      aceita =
+        Boolean(HOSTS_DE_FOTO[opcao.fonte]) &&
+        HOSTS_DE_FOTO[opcao.fonte].test(host) &&
+        HOSTS_DE_FOTO[opcao.fonte].test(new URL(opcao.miniatura).hostname);
+    }
+  } catch {
+    aceita = false;
+  }
+  if (!aceita) return { erro: "Essa foto não é uma das opções. Busque de novo." };
+  const capa = await guardarCapa(
+    supabase,
+    membro.id,
+    [opcao.grande, opcao.miniatura],
+    opcao.fonte === "link" ? "" : `ilustrativa-${opcao.fonte}-`,
+  ).catch(() => null);
+  if (!capa) return { erro: "Não consegui baixar essa foto. Escolha outra." };
+  const resultado = await mudarCapaPara(receitaId, capa);
+  if ("erro" in resultado) await supabase.storage.from("fotos").remove([capa.slice(capa.indexOf(`/fotos/${membro.id}/`) + 7)]);
+  return resultado;
 }
 
 export type ResultadoSugerir = { erro: string } | { sugestoes: Sugestao[] };
@@ -454,19 +561,29 @@ export type ResultadoDoDocumento = { erro: string } | { salvas: { id: string; ti
 export async function guardarReceitaDoDocumento(entrada: {
   texto: string;
   link: string | null;
-  foto_capa: string | null;
+  // As fotos que estavam na receita do documento, já reduzidas no celular (JPEG base64).
+  // A IA escolhe a que mostra o prato; print de planilha ou de texto não vira capa.
+  fotos: string[];
 }): Promise<ResultadoDoDocumento> {
   const membro = await getMembro();
   const supabase = await createClient();
   try {
-    const { rascunhos } = await lerReceita({ tipo: "texto", texto: entrada.texto.slice(0, 60_000) });
+    const { rascunhos, fotosDoc, fotoDoPrato } = await lerReceita({
+      tipo: "documento",
+      nome: "",
+      texto: entrada.texto.slice(0, 60_000),
+      imagens: entrada.fotos.slice(0, 4),
+    });
     const link = entrada.link && /^https?:\/\/\S+$/.test(entrada.link) ? entrada.link.slice(0, 500) : null;
-    const fotosDaFonte = !entrada.foto_capa && link ? await fotosDoLink(link).catch(() => []) : [];
+    const precisaDoLink = link && fotoDoPrato.some((indice) => indice === null);
+    const fotosDaFonte = precisaDoLink ? await fotosDoLink(link).catch(() => []) : [];
     const salvas: { id: string; titulo: string }[] = [];
-    for (const rascunho of rascunhos) {
-      const foto =
-        entrada.foto_capa ??
-        (await escolherCapa(supabase, membro.id, rascunho, { fotosDoLink: fotosDaFonte }).catch(() => null));
+    for (const [posicao, rascunho] of rascunhos.entries()) {
+      const daFoto = fotoDoPrato[posicao];
+      const foto = await escolherCapa(supabase, membro.id, rascunho, {
+        fotoDoDocumento: daFoto !== null ? fotosDoc[daFoto] : undefined,
+        fotosDoLink: fotosDaFonte,
+      }).catch(() => null);
       const nova = {
         titulo: rascunho.titulo,
         secao: rascunho.secao,

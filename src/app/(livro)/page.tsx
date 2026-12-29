@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Capa, Plaquinha } from "@/components/Capa";
 import { GradeReceitas, Subtitulo } from "@/components/CartaoReceita";
 import { BuscarCapas } from "@/components/BuscarCapas";
+import { ConferirCapasDeVideo } from "@/components/ConferirCapasDeVideo";
 import { Icone } from "@/components/Icone";
 import { CozinhaRecente } from "@/components/CozinhaRecente";
 import { capasQueFaltam, contarPorSecao, receitasRecentes, versoesRecentes } from "@/lib/dados";
@@ -24,6 +25,7 @@ export default async function IndicePage() {
 
   return (
     <div className="space-y-10">
+      <ConferirCapasDeVideo />
       <Capa compacta>
         <Plaquinha>
           {total === 0 ? "Esperando a primeira receita" : `${total} ${total === 1 ? "receita" : "receitas"}`}
