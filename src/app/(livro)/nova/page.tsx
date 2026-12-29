@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Icone } from "@/components/Icone";
 import Link from "next/link";
 import { FormularioReceita } from "@/components/FormularioReceita";
 import { getMembro } from "@/lib/dados";
@@ -12,7 +13,10 @@ export default async function NovaReceitaPage({ searchParams }: PageProps<"/nova
 
   return (
     <div className="argila mx-auto max-w-2xl rounded-[2rem] px-5 py-7 sm:px-10">
-      <h1 className="caixa text-2xl text-salgado">Nova receita</h1>
+      <div className="flex items-center gap-3">
+        <Icone nome="nova" tamanho={72} />
+        <h1 className="caixa text-2xl text-salgado">Nova receita</h1>
+      </div>
       <Link
         href="/importar"
         className="mt-4 mb-7 flex items-center justify-between gap-3 argila-cor argila-botao rounded-[1.4rem] bg-dourado px-4 py-3"
@@ -27,7 +31,8 @@ export default async function NovaReceitaPage({ searchParams }: PageProps<"/nova
         href="/sugestoes"
         className="-mt-4 mb-7 flex items-center justify-between gap-3 argila argila-botao rounded-[1.4rem] px-4 py-3"
       >
-        <span>
+        <Icone nome="ideia" tamanho={48} className="-ml-1" />
+        <span className="flex-1">
           <span className="block font-semibold">Sem ideia?</span>
           <span className="text-sm text-tinta-suave">A IA sugere receitas novas pensando no gosto da família.</span>
         </span>

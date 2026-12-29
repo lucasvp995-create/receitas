@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Capa, Plaquinha } from "@/components/Capa";
 import { GradeReceitas, Subtitulo } from "@/components/CartaoReceita";
+import { Icone } from "@/components/Icone";
 import { CozinhaRecente } from "@/components/CozinhaRecente";
 import { contarPorSecao, receitasRecentes, versoesRecentes } from "@/lib/dados";
 import { SECOES, type Secao } from "@/lib/livro";
@@ -30,26 +31,35 @@ export default async function IndicePage() {
             <Link
               key={secao}
               href={`/secao/${secao}`}
-              className={`argila-cor argila-botao group relative block overflow-hidden rounded-[1.75rem] p-5 text-papel-claro ${PLACA[secao]}`}
+              className={`argila-cor argila-botao group relative flex items-center gap-2 overflow-hidden rounded-[1.75rem] p-5 pr-3 text-papel-claro ${PLACA[secao]}`}
             >
-              <span className="caixa relevo text-2xl">{SECOES[secao].nome}</span>
-              <span className="mt-1 block font-serif text-papel-claro/85 italic">{SECOES[secao].frase}</span>
-              <span className="argila caixa mt-4 inline-block rounded-full px-3 py-1 text-[0.7rem] text-tinta">
-                {contagem[secao]} {contagem[secao] === 1 ? "receita" : "receitas"} →
+              <span className="min-w-0 flex-1">
+                <span className="caixa relevo block text-2xl">{SECOES[secao].nome}</span>
+                <span className="mt-1 block font-serif text-papel-claro/85 italic">{SECOES[secao].frase}</span>
+                <span className="argila caixa mt-4 inline-block rounded-full px-3 py-1 text-[0.7rem] text-tinta">
+                  {contagem[secao]} {contagem[secao] === 1 ? "receita" : "receitas"} →
+                </span>
               </span>
+              <Icone nome={secao} tamanho={96} className="-my-2 transition group-hover:-rotate-6 group-hover:scale-105" />
             </Link>
           ))}
         </div>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2" aria-label="Atalhos">
-        <Link href="/sugestoes" className="argila-cor argila-botao rounded-[1.5rem] bg-dourado p-4">
-          <span className="caixa text-sm">Sem ideia para hoje?</span>
-          <span className="mt-1 block text-sm text-tinta/80">Peça sugestões de receitas novas para a IA →</span>
+        <Link href="/sugestoes" className="argila-cor argila-botao flex items-center gap-3 rounded-[1.5rem] bg-dourado p-3 pr-4">
+          <Icone nome="ideia" tamanho={64} />
+          <span>
+            <span className="caixa text-sm">Sem ideia para hoje?</span>
+            <span className="mt-1 block text-sm text-tinta/80">Peça sugestões de receitas novas para a IA →</span>
+          </span>
         </Link>
-        <Link href="/compras" className="argila argila-botao rounded-[1.5rem] p-4">
-          <span className="caixa text-sm text-bebidas">Lista de compras</span>
-          <span className="mt-1 block text-sm text-tinta-suave">Os ingredientes que você separou para comprar →</span>
+        <Link href="/compras" className="argila argila-botao flex items-center gap-3 rounded-[1.5rem] p-3 pr-4">
+          <Icone nome="compras" tamanho={64} />
+          <span>
+            <span className="caixa text-sm text-bebidas">Lista de compras</span>
+            <span className="mt-1 block text-sm text-tinta-suave">Os ingredientes que você separou para comprar →</span>
+          </span>
         </Link>
       </section>
 
