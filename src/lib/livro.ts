@@ -191,6 +191,6 @@ export function eFotoIlustrativa(foto: string | null | undefined) {
 // "…/ilustrativa-pexels-<uuid>.jpg" -> "Pexels"
 export function fonteDaIlustrativa(foto: string | null | undefined) {
   const fonte = foto?.match(/\/ilustrativa-([a-z]+)-/)?.[1];
-  return fonte === "pexels" ? "Pexels" : fonte === "wikimedia" ? "Wikimedia Commons" : null;
+  return fonte === "pexels" ? "Pexels" : fonte === "wikimedia" ? "Wikimedia Commons" : fonte === "web" ? "internet" : null;
 }
 
