@@ -81,7 +81,7 @@ export function NavegarCapitulo({
 
   return (
     <div>
-      <label className="argila mt-5 flex items-center gap-2 rounded-full px-4 py-2.5">
+      <label className="argila relative mt-5 flex items-center gap-2 rounded-full px-4 py-2.5">
         <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-tinta-suave" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" strokeLinecap="round" />
@@ -97,7 +97,7 @@ export function NavegarCapitulo({
       </label>
 
       {tipos.length > 0 && (
-        <nav aria-label="Tipos" className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-1.5 [scrollbar-width:none]">
+        <nav aria-label="Tipos" className="relative -mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-1.5 [scrollbar-width:none]">
           <BotaoTipo nome="Todos" ativo={!tipo} anel={ANEL[secao]} onClick={() => setTipo(null)} quantidade={receitas.length}>
             <Icone nome={secao} tamanho={52} className="drop-shadow-none" />
           </BotaoTipo>
@@ -124,7 +124,7 @@ export function NavegarCapitulo({
       )}
 
       {paises.length > 1 && (
-        <nav aria-label="Países" className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+        <nav aria-label="Países" className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
           <button type="button" onClick={() => setPais(null)} className={chip(!pais)}>
             🌍 Todos
           </button>

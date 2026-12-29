@@ -6,7 +6,7 @@ import { primeiroNome, quando, type VersaoRecente } from "@/lib/livro";
 // As últimas fotos que a família postou, numa faixa que rola para o lado.
 export function CozinhaRecente({ versoes }: { versoes: VersaoRecente[] }) {
   return (
-    <ul className="flex snap-x gap-3 overflow-x-auto pb-2">
+    <ul className="relative flex snap-x gap-3 overflow-x-auto pb-2">
       {versoes.map((versao) =>
         versao.receita ? (
           <li key={versao.id} className="w-40 shrink-0 snap-start sm:w-48">
