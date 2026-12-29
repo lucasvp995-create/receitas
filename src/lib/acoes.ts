@@ -13,6 +13,8 @@ import { sugerirTrocas, type OpcaoTroca } from "@/lib/trocar";
 import { eRegiao } from "@/lib/regiao";
 import { DIFICULDADES, eFotoIlustrativa, eSecao, type Rascunho } from "@/lib/livro";
 import { acharParecidas, type Parecida } from "@/lib/parecidas";
+import { escolherTipos } from "@/lib/organizar";
+import { eTipoDaSecao } from "@/lib/tipos";
 
 export type DadosReceita = {
   titulo: string;
@@ -506,4 +508,48 @@ export async function conferirParecidas(lista: { titulo: string; ingredientes: s
   const supabase = await createClient();
   const { data } = await supabase.from("receitas").select("id, titulo, ingredientes");
   return lista.slice(0, 500).map((receita) => acharParecidas(receita, data ?? []));
+}
+
+// Navegar por tipo -------------------------------------------------------------
+
+export type ResultadoOrganizar = { organizadas: number; restam: boolean; semColuna?: boolean; erro?: string };
+
+// A IA põe num tipo as receitas do capítulo que ainda não têm, 40 por vez.
+export async function organizarTipos(secao: string): Promise<ResultadoOrganizar> {
+  await getMembro();
+  if (!eSecao(secao)) return { organizadas: 0, restam: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("receitas")
+    .select("id, titulo, categoria, ingredientes, tipo")
+    .eq("secao", secao);
+  if (error) return { organizadas: 0, restam: false, semColuna: true };
+
+  const faltam = (data ?? []).filter((r) => !eTipoDaSecao(secao, r.tipo));
+  if (faltam.length === 0) return { organizadas: 0, restam: false };
+  const lote = faltam.slice(0, 40);
+  try {
+    const escolhas = await escolherTipos(secao, lote);
+    const { data: mudadas, error: erroRpc } = await supabase.rpc("definir_tipos", { lista: escolhas });
+    if (erroRpc) return { organizadas: 0, restam: false, semColuna: true };
+    revalidatePath(`/secao/${secao}`);
+    return { organizadas: Number(mudadas ?? 0), restam: faltam.length > lote.length && Number(mudadas ?? 0) > 0 };
+  } catch (erro) {
+    console.error("organizarTipos", erro);
+    return { organizadas: 0, restam: false, erro: erro instanceof ErroImportacao ? erro.message : "A IA não respondeu agora." };
+  }
+}
+
+// Qualquer pessoa da família corrige o tipo de qualquer receita.
+export async function mudarTipo(receitaId: string, tipo: string): Promise<ResultadoSalvar> {
+  await getMembro();
+  const supabase = await createClient();
+  const { data: receita } = await supabase.from("receitas").select("secao").eq("id", receitaId).maybeSingle();
+  if (!receita || !eSecao(receita.secao) || (tipo && !eTipoDaSecao(receita.secao, tipo))) {
+    return { erro: "Tipo inválido." };
+  }
+  const { error } = await supabase.rpc("definir_tipos", { lista: [{ id: receitaId, tipo }] });
+  if (error) return { erro: "Falta rodar o arquivo 0010_tipos.sql no Supabase." };
+  revalidatePath(`/receita/${receitaId}`);
+  revalidatePath(`/secao/${receita.secao}`);
 }

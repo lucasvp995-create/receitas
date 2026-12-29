@@ -1,18 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
 import { GradeReceitas } from "@/components/CartaoReceita";
-import { bandeira, semAcento, type ResumoReceita, type Secao } from "@/lib/livro";
-import { TIPOS, tipoDaReceita } from "@/lib/tipos";
+import { Icone } from "@/components/Icone";
+import type { ReceitaDoCapitulo } from "@/lib/dados";
+import { bandeira, semAcento, type Secao } from "@/lib/livro";
+import { TIPOS, tipoEfetivo } from "@/lib/tipos";
 
-export type ReceitaDoCapitulo = ResumoReceita & {
-  criado_em: string;
-  amassavas: number;
-  // Ingredientes juntos num texto sem acento, para a busca por "frango".
-  busca: string;
-};
+const ANEL = { salgado: "ring-salgado", doce: "ring-doce", bebidas: "ring-bebidas" };
 
-type Ordem = "az" | "novas" | "amassadas";
+export type Ordem = "az" | "novas" | "amassadas";
 const ORDENS: { valor: Ordem; nome: string }[] = [
   { valor: "az", nome: "A–Z" },
   { valor: "novas", nome: "Mais novas" },
@@ -35,9 +33,21 @@ export function NavegarCapitulo({
   const [ordem, setOrdem] = useState<Ordem>(inicial?.ordem ?? "az");
 
   const comTipo = useMemo(
-    () => receitas.map((r) => ({ ...r, tipo: tipoDaReceita(secao, r.categoria) })),
+    () => receitas.map((r) => ({ ...r, tipo: tipoEfetivo(secao, r.tipo, r.categoria) })),
     [receitas, secao],
   );
+
+  // Os filtros ficam no endereço: voltar de uma receita devolve a mesma lista.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const marcar = (nome: string, valor: string | null) =>
+      valor ? url.searchParams.set(nome, valor) : url.searchParams.delete(nome);
+    marcar("tipo", tipo);
+    marcar("pais", pais);
+    marcar("busca", busca.trim() || null);
+    marcar("ordem", ordem === "az" ? null : ordem);
+    window.history.replaceState(window.history.state, "", url);
+  }, [tipo, pais, busca, ordem]);
 
   // Só aparecem os tipos que têm receita.
   const tipos = TIPOS[secao]
@@ -53,7 +63,7 @@ export function NavegarCapitulo({
   const termo = semAcento(busca.trim());
   const visiveis = doTipo
     .filter((r) => !pais || r.pais === pais)
-    .filter((r) => !termo || semAcento(r.titulo).includes(termo) || r.busca.includes(termo))
+    .filter((r) => !termo || semAcento(r.titulo).includes(termo) || semAcento(r.texto_busca ?? "").includes(termo))
     .sort((a, b) =>
       ordem === "novas"
         ? b.criado_em.localeCompare(a.criado_em)
@@ -88,21 +98,26 @@ export function NavegarCapitulo({
 
       {tipos.length > 0 && (
         <nav aria-label="Tipos" className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-1.5 [scrollbar-width:none]">
-          <BotaoTipo nome="Todos" ativo={!tipo} onClick={() => setTipo(null)} quantidade={receitas.length}>
-            <span className="font-display text-xl font-black">✱</span>
+          <BotaoTipo nome="Todos" ativo={!tipo} anel={ANEL[secao]} onClick={() => setTipo(null)} quantidade={receitas.length}>
+            <Icone nome={secao} tamanho={52} className="drop-shadow-none" />
           </BotaoTipo>
           {tipos.map((t) => (
             <BotaoTipo
               key={t.id}
               nome={t.nome}
               ativo={tipo === t.id}
+              anel={ANEL[secao]}
               quantidade={t.quantidade}
               onClick={() => {
                 setTipo(tipo === t.id ? null : t.id);
                 setPais(null);
               }}
             >
-              <span className="text-[1.9rem] leading-none">{t.provisorio}</span>
+              {t.icone ? (
+                <Image src={`/icones/tipos/${t.id}.webp`} alt="" width={54} height={54} className="h-[3.4rem] w-[3.4rem]" />
+              ) : (
+                <span className="text-[1.9rem] leading-none">{t.provisorio}</span>
+              )}
             </BotaoTipo>
           ))}
         </nav>
@@ -168,12 +183,14 @@ export function NavegarCapitulo({
 function BotaoTipo({
   nome,
   ativo,
+  anel,
   quantidade,
   onClick,
   children,
 }: {
   nome: string;
   ativo: boolean;
+  anel: string;
   quantidade: number;
   onClick: () => void;
   children: React.ReactNode;
@@ -182,7 +199,7 @@ function BotaoTipo({
     <button type="button" onClick={onClick} aria-pressed={ativo} className="group flex w-[4.6rem] shrink-0 flex-col items-center gap-1.5">
       <span
         className={`argila flex h-[4.2rem] w-[4.2rem] items-center justify-center rounded-full transition group-active:translate-y-px ${
-          ativo ? "ring-[3px] ring-salgado ring-offset-2 ring-offset-papel" : ""
+          ativo ? `ring-[3px] ${anel} ring-offset-2 ring-offset-papel` : ""
         }`}
       >
         {children}
