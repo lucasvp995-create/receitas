@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GradeReceitas } from "@/components/CartaoReceita";
+import { Icone } from "@/components/Icone";
 import { receitasDaSecao } from "@/lib/dados";
 import { bandeira, eSecao, SECOES } from "@/lib/livro";
 
@@ -34,8 +35,13 @@ export default async function SecaoPage({ params, searchParams }: PageProps<"/se
       <p className="caixa text-xs text-tinta-suave">
         <Link href="/" className="hover:underline">Índice</Link> / Capítulo
       </p>
-      <h1 className={`caixa mt-1 text-4xl sm:text-5xl ${COR_TITULO[secao]}`}>{SECOES[secao].nome}</h1>
-      <p className="mt-1 font-serif text-lg text-tinta-suave italic">{SECOES[secao].frase}</p>
+      <div className="mt-1 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className={`caixa text-4xl sm:text-5xl ${COR_TITULO[secao]}`}>{SECOES[secao].nome}</h1>
+          <p className="mt-1 font-serif text-lg text-tinta-suave italic">{SECOES[secao].frase}</p>
+        </div>
+        <Icone nome={secao} tamanho={88} />
+      </div>
 
       {paises.length > 0 && (
         <nav aria-label="Países" className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2">
