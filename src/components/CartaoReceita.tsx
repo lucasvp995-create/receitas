@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { bandeira, formatarTempo, SECOES, type ResumoReceita } from "@/lib/livro";
 
 const FUNDO_SEM_FOTO = {
@@ -13,7 +14,7 @@ export function CartaoReceita({ receita }: { receita: ResumoReceita }) {
   return (
     <Link
       href={`/receita/${receita.id}`}
-      className="argila group overflow-hidden rounded-[1.5rem] p-1.5 transition hover:-translate-y-0.5 active:translate-y-px"
+      className="argila group flex flex-col overflow-hidden rounded-[1.5rem] p-1.5 transition hover:-translate-y-0.5 active:translate-y-px"
     >
       <div className="relative aspect-[4/3] overflow-hidden rounded-[1.1rem] shadow-[inset_0_2px_6px_rgb(0_0_0/0.15)]">
         {receita.foto_capa ? (
@@ -33,13 +34,21 @@ export function CartaoReceita({ receita }: { receita: ResumoReceita }) {
           </div>
         )}
       </div>
-      <div className="px-2 pb-2 pt-2.5">
+      <div className="flex flex-1 flex-col px-2 pb-2 pt-2.5">
         <h3 className="caixa text-[0.95rem] leading-snug">{receita.titulo}</h3>
-        <p className="mt-1 text-sm text-tinta-suave">
-          {bandeira(receita.pais)} {receita.pais}
-          {receita.categoria ? ` · ${receita.categoria}` : ` · ${SECOES[receita.secao].nome}`}
-          {tempo ? ` · ${tempo}` : ""}
-        </p>
+        <div className="mt-1 flex flex-1 items-end gap-2">
+          <p className="min-w-0 flex-1 self-start text-sm text-tinta-suave">
+            {bandeira(receita.pais)} {receita.pais}
+            {receita.categoria ? ` · ${receita.categoria}` : ` · ${SECOES[receita.secao].nome}`}
+            {tempo ? ` · ${tempo}` : ""}
+          </p>
+          {receita.autor && (
+            <span title={`Adicionada por ${receita.autor.nome.split(" ")[0]}`} className="shrink-0">
+              <span className="sr-only">Adicionada por {receita.autor.nome.split(" ")[0]}</span>
+              <Avatar pessoa={receita.autor} tamanho={30} />
+            </span>
+          )}
+        </div>
       </div>
     </Link>
   );
