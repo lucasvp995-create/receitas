@@ -113,7 +113,7 @@ export async function criarReceita(dados: DadosReceita): Promise<ResultadoSalvar
   if (error || !data) return { erro: "Não consegui salvar. Tente de novo." };
 
   revalidatePath("/", "layout");
-  redirect(`/receita/${data.id}`);
+  redirect(`/receita/${data.id}?nova=1`);
 }
 
 export async function editarReceita(id: string, dados: DadosReceita): Promise<ResultadoSalvar> {

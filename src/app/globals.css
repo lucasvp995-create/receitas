@@ -60,6 +60,86 @@ body {
   animation: amassar 0.4s ease-out;
 }
 
+/* Festa de "Nova receita desbloqueada!" ------------------------------------ */
+.festa-fundo {
+  background: radial-gradient(circle at 50% 42%, #4a4e6a 0%, #2b2d3e 55%, #1d1e2b 100%);
+  animation: festa-entra 0.35s ease-out both;
+}
+.festa-raios {
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, rgb(215 168 82 / 0.13) 0deg 9deg, transparent 9deg 22.5deg);
+  mask-image: radial-gradient(circle, black 0%, transparent 55%);
+  animation: festa-gira 40s linear infinite, festa-entra 1.2s 0.6s ease-out both;
+}
+.festa-pagina {
+  transform-origin: 50% 100%;
+  animation: festa-pagina 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.festa-pagina::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.85) 50%, transparent 70%);
+  translate: -120% 0;
+  animation: festa-brilho 0.9s 0.75s ease-out both;
+}
+.festa-cadeado {
+  animation: festa-treme 0.5s 0.15s ease-in-out both, festa-some 0.4s 1.1s ease-in both;
+}
+.festa-argola {
+  transform-origin: 35px 26px;
+  animation: festa-abre 0.3s 0.65s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.festa-surge {
+  animation: festa-surge 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.festa-numero {
+  animation: festa-pulo 0.45s ease-out;
+}
+.festa-carimbo {
+  rotate: -14deg;
+  animation: festa-carimbo 0.35s 1.9s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.festa-peca {
+  width: var(--tam);
+  height: var(--tam);
+  margin: calc(var(--tam) / -2) 0 0 calc(var(--tam) / -2);
+  opacity: 0;
+  animation-name: festa-voa;
+  animation-timing-function: cubic-bezier(0.15, 0.7, 0.35, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes festa-entra { from { opacity: 0; } }
+@keyframes festa-gira { to { rotate: 360deg; } }
+@keyframes festa-pagina {
+  from { transform: perspective(800px) rotateX(70deg) scale(0.6); opacity: 0; }
+}
+@keyframes festa-brilho { to { translate: 120% 0; } }
+@keyframes festa-treme {
+  20%, 60% { rotate: -12deg; }
+  40%, 80% { rotate: 12deg; }
+}
+@keyframes festa-abre { to { transform: translateY(-7px) rotate(35deg); } }
+@keyframes festa-some { to { opacity: 0; transform: translateY(-30px) scale(1.4); height: 0; margin: 0; } }
+@keyframes festa-surge { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
+@keyframes festa-pulo { 50% { transform: scale(1.25); color: var(--cor); } }
+@keyframes festa-carimbo { from { opacity: 0; scale: 2.6; } }
+@keyframes festa-voa {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(0); }
+  8% { opacity: 1; }
+  45% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(calc(var(--giro) * 0.5)); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.25), calc(var(--dy) + 560px)) scale(0.9) rotate(var(--giro)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festa-fundo *, .festa-fundo { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+  .festa-raios { animation: none; }
+  .festa-peca { display: none; }
+}
+
 /* Impressão: papel branco, margens de livro, sem sombras. */
 @page {
   size: A4;

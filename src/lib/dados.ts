@@ -76,11 +76,13 @@ export async function buscarReceitas(termo: string) {
 
 export async function getReceita(id: string) {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("receitas")
-    .select("*, autor:perfis(nome, avatar_url)")
+    .select("*, autor:perfis!receitas_autor_id_fkey(nome, avatar_url)")
     .eq("id", id)
     .maybeSingle();
+  // Um erro aqui virava "Página arrancada" sem pista nenhuma; agora fica no log da Vercel.
+  if (error) console.error("getReceita", id, error);
   return data as Receita | null;
 }
 
@@ -172,9 +174,19 @@ export async function listaDeCompras() {
 // O livro inteiro (ou um capítulo) para imprimir, na ordem do sumário.
 export async function receitasParaImprimir(secao: Secao | null) {
   const supabase = await createClient();
-  let consulta = supabase.from("receitas").select("*, autor:perfis(nome, avatar_url)");
+  let consulta = supabase.from("receitas").select("*, autor:perfis!receitas_autor_id_fkey(nome, avatar_url)");
   if (secao) consulta = consulta.eq("secao", secao);
   const { data } = await consulta.order("titulo");
   const ordem = { salgado: 0, doce: 1, bebidas: 2 };
   return ((data ?? []) as Receita[]).sort((a, b) => ordem[a.secao] - ordem[b.secao]);
+}
+
+// Para a festa de "Nova receita desbloqueada": quantas receitas a pessoa já pôs no livro, e o livro todo.
+export async function contarMinhasReceitas(autorId: string) {
+  const supabase = await createClient();
+  const [minhas, todas] = await Promise.all([
+    supabase.from("receitas").select("id", { count: "exact", head: true }).eq("autor_id", autorId),
+    supabase.from("receitas").select("id", { count: "exact", head: true }),
+  ]);
+  return { minhas: minhas.count ?? 0, livro: todas.count ?? 0 };
 }

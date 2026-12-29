@@ -6,10 +6,11 @@ import { BotaoAmassava } from "@/components/BotaoAmassava";
 import { BotaoApagar } from "@/components/BotaoApagar";
 import { BotaoFavorito } from "@/components/BotaoFavorito";
 import { BotaoImprimir } from "@/components/BotaoImprimir";
+import { Celebracao } from "@/components/Celebracao";
 import { ConversaDaReceita, NaCozinhaDaFamilia, nomesDe } from "@/components/Familia";
 import { ListaIngredientes } from "@/components/ListaIngredientes";
 import { ModoCozinha } from "@/components/ModoCozinha";
-import { getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
+import { contarMinhasReceitas, getFamiliaDaReceita, getMembro, getReceita } from "@/lib/dados";
 import { bandeira, DIFICULDADES, formatarTempo, ORIGENS, SECOES, siteDaFonte } from "@/lib/livro";
 
 const COR = { salgado: "text-salgado", doce: "text-doce", bebidas: "text-bebidas" };
@@ -33,10 +34,13 @@ function Introducao({ texto, cor }: { texto: string; cor: string }) {
   );
 }
 
-export default async function ReceitaPage({ params }: PageProps<"/receita/[id]">) {
+export default async function ReceitaPage({ params, searchParams }: PageProps<"/receita/[id]">) {
   const { id } = await params;
+  const { nova } = await searchParams;
   const [membro, receita, familia] = await Promise.all([getMembro(), getReceita(id), getFamiliaDaReceita(id)]);
   if (!receita) notFound();
+  // Logo depois de salvar (?nova=1), quem adicionou ganha a festa; um link compartilhado não.
+  const festa = nova === "1" && receita.autor_id === membro.id ? await contarMinhasReceitas(membro.id) : null;
   const amassaram = nomesDe(familia.amassavas, membro.id);
 
   const cor = COR[receita.secao];
@@ -56,6 +60,9 @@ export default async function ReceitaPage({ params }: PageProps<"/receita/[id]">
 
   return (
     <>
+    {festa && (
+      <Celebracao receitaId={receita.id} titulo={receita.titulo} secao={receita.secao} minhas={festa.minhas} livro={festa.livro} />
+    )}
     <article className="mx-auto max-w-4xl overflow-hidden rounded-md border border-borda bg-papel-claro shadow-[0_10px_30px_-18px_rgb(43_45_62/0.35)] print:border-0 print:shadow-none">
       {receita.foto_capa && (
         <div className="relative aspect-[16/10] sm:aspect-[16/8]">
