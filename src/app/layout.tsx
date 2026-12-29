@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Fraunces, Jost } from "next/font/google";
 import "./globals.css";
+import { Abertura } from "@/components/Abertura";
+import { OuvirInstalacao } from "@/components/OuvirInstalacao";
 
 // Serifa encorpada para capa e textos, caixa alta geométrica para títulos, sans limpa para receitas
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["SOFT", "opsz"] });
@@ -21,7 +23,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${fraunces.variable} ${jost.variable} ${barlow.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <Abertura />
+        <OuvirInstalacao />
+        {children}
+      </body>
     </html>
   );
 }

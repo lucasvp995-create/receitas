@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { getMembro } from "@/lib/dados";
 import { sair } from "@/lib/acoes";
+import { ConviteInstalar } from "@/components/ConviteInstalar";
 
 export default async function LivroLayout({ children }: LayoutProps<"/">) {
   const membro = await getMembro();
@@ -52,6 +53,9 @@ export default async function LivroLayout({ children }: LayoutProps<"/">) {
                 <Link href="/compras" className="block rounded-lg px-2 py-1.5 text-sm text-tinta-suave hover:bg-papel-escuro hover:text-tinta">
                   Lista de compras
                 </Link>
+                <Link href="/instalar" className="block rounded-lg px-2 py-1.5 text-sm text-tinta-suave hover:bg-papel-escuro hover:text-tinta">
+                  Instalar o app
+                </Link>
                 <Link href="/imprimir" className="block rounded-lg px-2 py-1.5 text-sm text-tinta-suave hover:bg-papel-escuro hover:text-tinta">
                   Imprimir o livro
                 </Link>
@@ -65,7 +69,10 @@ export default async function LivroLayout({ children }: LayoutProps<"/">) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-6 print:max-w-none print:p-0">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-6 print:max-w-none print:p-0">
+        <ConviteInstalar />
+        {children}
+      </main>
     </>
   );
 }
