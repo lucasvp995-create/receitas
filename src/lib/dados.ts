@@ -14,7 +14,9 @@ import {
   type VersaoRecente,
 } from "@/lib/livro";
 
-const CAMPOS_RESUMO = "id, titulo, secao, pais, categoria, tempo_minutos, foto_capa";
+// O autor vem pela chave explícita: perfis tem dois caminhos até receitas (autor e favoritos).
+const CAMPOS_RESUMO =
+  "id, titulo, secao, pais, categoria, tempo_minutos, foto_capa, autor:perfis!receitas_autor_id_fkey(nome, avatar_url)";
 
 export type Membro = { id: string; nome: string; avatar_url: string | null };
 
@@ -49,7 +51,7 @@ export async function receitasRecentes(limite = 6) {
     .select(CAMPOS_RESUMO)
     .order("criado_em", { ascending: false })
     .limit(limite);
-  return (data ?? []) as ResumoReceita[];
+  return (data ?? []) as unknown as ResumoReceita[];
 }
 
 export async function receitasDaSecao(secao: Secao) {
@@ -59,7 +61,7 @@ export async function receitasDaSecao(secao: Secao) {
     .select(CAMPOS_RESUMO)
     .eq("secao", secao)
     .order("titulo");
-  return (data ?? []) as ResumoReceita[];
+  return (data ?? []) as unknown as ResumoReceita[];
 }
 
 export async function buscarReceitas(termo: string) {
@@ -71,7 +73,7 @@ export async function buscarReceitas(termo: string) {
     consulta = consulta.ilike("texto_busca", `%${palavra.replace(/[%_\\]/g, "")}%`);
   }
   const { data } = await consulta.order("titulo").limit(60);
-  return (data ?? []) as ResumoReceita[];
+  return (data ?? []) as unknown as ResumoReceita[];
 }
 
 export async function getReceita(id: string) {
