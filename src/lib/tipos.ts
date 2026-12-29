@@ -12,12 +12,12 @@ export const TIPOS: Record<Secao, Tipo[]> = {
     { id: "peixes", icone: true, nome: "Peixes e frutos do mar", provisorio: "🐟", palavras: ["peixe", "bacalhau", "camarao", "fruto"] },
     { id: "sopas", icone: true, nome: "Sopas", provisorio: "🍲", palavras: ["sopa", "caldo", "creme"] },
     { id: "saladas", icone: true, nome: "Saladas", provisorio: "🥗", palavras: ["salada"] },
-    { id: "paes", nome: "Pães e salgadinhos", provisorio: "🥐", palavras: ["pao", "salgadinho", "lanche", "entrada", "petisco", "torta salgada"] },
-    { id: "molhos", nome: "Molhos", provisorio: "🫙", palavras: ["molho"] },
-    { id: "acompanhamentos", nome: "Acompanhamentos", provisorio: "🍚", palavras: ["acompanhamento", "arroz", "farofa", "legume"] },
+    { id: "paes", icone: true, nome: "Pães e salgadinhos", provisorio: "🥐", palavras: ["pao", "salgadinho", "lanche", "entrada", "petisco", "torta salgada"] },
+    { id: "molhos", icone: true, nome: "Molhos", provisorio: "🫙", palavras: ["molho"] },
+    { id: "acompanhamentos", icone: true, nome: "Acompanhamentos", provisorio: "🍚", palavras: ["acompanhamento", "arroz", "farofa", "legume"] },
   ],
   doce: [
-    { id: "bolos", nome: "Bolos", provisorio: "🍰", palavras: ["bolo"] },
+    { id: "bolos", icone: true, nome: "Bolos", provisorio: "🍰", palavras: ["bolo"] },
     { id: "tortas", icone: true, nome: "Tortas", provisorio: "🥧", palavras: ["torta"] },
     { id: "geladas", nome: "Sobremesas geladas", provisorio: "🍨", palavras: ["gelad", "sorvete", "mousse", "pave"] },
     { id: "docinhos", nome: "Docinhos", provisorio: "🍬", palavras: ["docinho", "brigadeiro"] },
@@ -26,8 +26,8 @@ export const TIPOS: Record<Secao, Tipo[]> = {
   ],
   bebidas: [
     { id: "sucos", icone: true, nome: "Sucos", provisorio: "🧃", palavras: ["suco", "vitamina"] },
-    { id: "drinks", nome: "Drinks", provisorio: "🍹", palavras: ["drink", "coquetel", "caipirinha"] },
-    { id: "cafes", nome: "Cafés e chás", provisorio: "☕", palavras: ["cafe", "cha"] },
+    { id: "drinks", icone: true, nome: "Drinks", provisorio: "🍹", palavras: ["drink", "coquetel", "caipirinha"] },
+    { id: "cafes", icone: true, nome: "Cafés e chás", provisorio: "☕", palavras: ["cafe", "cha"] },
   ],
 };
 
