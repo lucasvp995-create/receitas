@@ -592,6 +592,27 @@ export async function lerReceita(entrada: Entrada): Promise<{ rascunho: Rascunho
   return { rascunho, fotos };
 }
 
+// Só as fotos de um link, sem ler a receita: para receitas antigas que ficaram sem foto.
+export async function fotosDoLink(endereco: string): Promise<string[]> {
+  let url: URL;
+  try {
+    url = verificarLink(endereco);
+  } catch {
+    return [];
+  }
+  if (eYoutube(url)) {
+    const id = idDoVideo(url);
+    return id ? [`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`] : [];
+  }
+  if (eRedeSocial(url)) {
+    const post = url.hostname.endsWith("tiktok.com") ? await lerTiktok(url) : await lerInstagram(url);
+    return post?.imagem ? [post.imagem] : [];
+  }
+  const html = await baixar(url.toString()).catch(() => null);
+  const foto = html ? fotoDaPagina(html, url) : null;
+  return foto ? [foto] : [];
+}
+
 // Copia a foto do prato para o nosso Storage: links do Instagram e do TikTok expiram,
 // e a página de origem pode sair do ar. Sem foto boa, a receita fica sem capa, como antes.
 export async function guardarCapa(supabase: SupabaseClient, membroId: string, fotos: string[]) {

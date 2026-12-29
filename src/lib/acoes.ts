@@ -6,7 +6,7 @@ import { getMembro, gostoDaFamilia } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 import { eIlustracao } from "@/components/Ilustracoes";
 import { eAvatarFamilia } from "@/components/AvataresFamilia";
-import { ErroImportacao, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
+import { ErroImportacao, fotosDoLink, guardarCapa, lerReceita, mensagemDaIa, type Entrada } from "@/lib/importar";
 import { sugerirReceitas, type Sugestao } from "@/lib/sugerir";
 import { DIFICULDADES, eSecao, type Rascunho } from "@/lib/livro";
 
@@ -147,6 +147,50 @@ export async function importarReceita(entrada: Entrada): Promise<ResultadoImport
     console.error("importar receita", erro);
     return { erro: mensagemDaIa(erro) };
   }
+}
+
+export type ResultadoCapas = { tentadas: string[]; achadas: number; bloqueadas: number; restam: boolean };
+
+// Põe a foto do link original nas receitas salvas sem foto, poucas por vez (quem chama
+// repete, mandando as já tentadas em "pular"). Nunca troca uma foto que já existe.
+export async function buscarCapasQueFaltam(pular: string[]): Promise<ResultadoCapas> {
+  const membro = await getMembro();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("receitas")
+    .select("id, fonte_url, autor_id")
+    .is("foto_capa", null)
+    .not("fonte_url", "is", null)
+    .order("criado_em", { ascending: false })
+    .limit(pular.length + 6);
+  const fila = (data ?? []).filter((receita) => !pular.includes(receita.id)).slice(0, 6);
+
+  // Sem o 0006_capas.sql, só dá para pôr foto nas receitas que a própria pessoa adicionou.
+  const teste = await supabase.rpc("por_capa", { receita: crypto.randomUUID(), foto: "" });
+  const temFuncao = !teste.error;
+
+  let achadas = 0;
+  let bloqueadas = 0;
+  await Promise.all(
+    fila.map(async (receita) => {
+      const minha = receita.autor_id === membro.id;
+      if (!minha && !temFuncao) {
+        bloqueadas++;
+        return;
+      }
+      const fotos = await fotosDoLink(receita.fonte_url!).catch(() => []);
+      const capa = fotos.length ? await guardarCapa(supabase, membro.id, fotos).catch(() => null) : null;
+      if (!capa) return;
+      const { data: posta } = temFuncao
+        ? await supabase.rpc("por_capa", { receita: receita.id, foto: capa })
+        : await supabase.from("receitas").update({ foto_capa: capa }).eq("id", receita.id).is("foto_capa", null).select("id");
+      if (posta === true || (Array.isArray(posta) && posta.length)) achadas++;
+      else await supabase.storage.from("fotos").remove([capa.slice(capa.indexOf(`/fotos/${membro.id}/`) + 7)]);
+    }),
+  );
+
+  if (achadas) revalidatePath("/", "layout");
+  return { tentadas: fila.map((receita) => receita.id), achadas, bloqueadas, restam: fila.length === 6 };
 }
 
 export type ResultadoSugerir = { erro: string } | { sugestoes: Sugestao[] };
