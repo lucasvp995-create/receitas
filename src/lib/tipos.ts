@@ -19,10 +19,10 @@ export const TIPOS: Record<Secao, Tipo[]> = {
   doce: [
     { id: "bolos", icone: true, nome: "Bolos", provisorio: "🍰", palavras: ["bolo"] },
     { id: "tortas", icone: true, nome: "Tortas", provisorio: "🥧", palavras: ["torta"] },
-    { id: "geladas", nome: "Sobremesas geladas", provisorio: "🍨", palavras: ["gelad", "sorvete", "mousse", "pave"] },
-    { id: "docinhos", nome: "Docinhos", provisorio: "🍬", palavras: ["docinho", "brigadeiro"] },
-    { id: "biscoitos", nome: "Biscoitos", provisorio: "🍪", palavras: ["biscoito", "bolacha", "cookie"] },
-    { id: "sobremesas", nome: "Outras sobremesas", provisorio: "🍮", palavras: ["sobremesa", "pudim"] },
+    { id: "geladas", icone: true, nome: "Sobremesas geladas", provisorio: "🍨", palavras: ["gelad", "sorvete", "mousse", "pave"] },
+    { id: "docinhos", icone: true, nome: "Docinhos", provisorio: "🍬", palavras: ["docinho", "brigadeiro"] },
+    { id: "biscoitos", icone: true, nome: "Biscoitos", provisorio: "🍪", palavras: ["biscoito", "bolacha", "cookie"] },
+    { id: "sobremesas", icone: true, nome: "Outras sobremesas", provisorio: "🍮", palavras: ["sobremesa", "pudim"] },
   ],
   bebidas: [
     { id: "sucos", icone: true, nome: "Sucos", provisorio: "🧃", palavras: ["suco", "vitamina"] },
