@@ -1,11 +1,15 @@
 import Image from "next/image";
+import { AvatarFamilia, eAvatarFamilia } from "@/components/AvataresFamilia";
 import { eIlustracao, Ilustracao } from "@/components/Ilustracoes";
 import type { Pessoa } from "@/lib/livro";
 
-// Foto do Google, foto enviada, desenho do livro ("ilustracao:tomate") ou a inicial.
+// Avatar da família ("familia:lucas"), foto do Google, foto enviada, desenho do livro ("ilustracao:tomate") ou a inicial.
 export function Avatar({ pessoa, tamanho = 28 }: { pessoa: Pessoa | null; tamanho?: number }) {
   const avatar = pessoa?.avatar_url;
-  if (avatar?.startsWith("ilustracao:")) {
+  if (avatar?.startsWith("familia:")) {
+    const nome = avatar.slice("familia:".length);
+    if (eAvatarFamilia(nome)) return <AvatarFamilia nome={nome} tamanho={tamanho} />;
+  } else if (avatar?.startsWith("ilustracao:")) {
     const nome = avatar.slice("ilustracao:".length);
     if (eIlustracao(nome)) return <Ilustracao nome={nome} tamanho={tamanho} />;
   } else if (avatar) {
