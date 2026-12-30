@@ -3,6 +3,7 @@ import { Avatar } from "@/components/Avatar";
 import { getMembro } from "@/lib/dados";
 import { sair } from "@/lib/acoes";
 import { ConviteInstalar } from "@/components/ConviteInstalar";
+import { BotaoVoltar } from "@/components/BotaoVoltar";
 
 export default async function LivroLayout({ children }: LayoutProps<"/">) {
   const membro = await getMembro();
@@ -11,6 +12,7 @@ export default async function LivroLayout({ children }: LayoutProps<"/">) {
     <>
       <header className="sticky top-0 z-20 px-2 pt-2 print:hidden">
         <div className="argila mx-auto flex h-14 max-w-5xl items-center gap-3 rounded-full pl-5 pr-2">
+          <BotaoVoltar />
           <Link href="/" className="flex items-baseline gap-2 whitespace-nowrap text-tinta">
             <span className="font-display relevo text-2xl font-black" style={{ fontVariationSettings: '"SOFT" 100' }}>Receitas</span>
             <span className="caixa hidden text-[0.7rem] text-tinta-suave min-[380px]:inline">da Família</span>
