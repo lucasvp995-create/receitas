@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCarregando } from "@/components/Carregando";
 import { useState, useTransition } from "react";
 import { FormularioReceita } from "@/components/FormularioReceita";
 import { pedirSugestoes } from "@/lib/acoes";
@@ -53,6 +54,12 @@ export function Sugestoes({ membroId }: { membroId: string }) {
 
   return (
     <div className="mx-auto max-w-4xl">
+      {pensando && (
+        <TelaCarregando
+          titulo="Pensando em receitas…"
+          frases={["Folheando o livro da família", "Vendo do que vocês gostam", "Escolhendo três novidades", "Escrevendo as receitas"]}
+        />
+      )}
       <form onSubmit={sugerir} className="argila rounded-[2rem] px-5 py-7 sm:px-10">
         <h1 className="caixa text-2xl text-salgado">Sugestões para o livro</h1>
         <p className="mt-2 text-tinta-suave">

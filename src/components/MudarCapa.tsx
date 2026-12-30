@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCarregando } from "@/components/Carregando";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -91,6 +92,16 @@ export function MudarCapa({
 
   return (
     <section className="argila space-y-5 rounded-[1.75rem] p-4 sm:p-5 print:hidden" aria-label="Mudar capa">
+      {trabalhando && (
+        <TelaCarregando
+          titulo="Guardando a foto…"
+          frases={["Enviando a foto", "Colando na capa"]}
+          ficar
+          textoFicar="Se sair agora, a foto não chega."
+          sair={{ titulo: "Ainda estou guardando", texto: "Se sair agora, a foto não chega." }}
+        />
+      )}
+      {buscando && <TelaCarregando titulo="Procurando fotos…" frases={["Procurando na internet", "Separando as que mostram o prato"]} />}
       <div className="flex items-start justify-between gap-3">
         <p className="caixa text-xs">Mudar a capa</p>
         <button type="button" onClick={() => setAberto(false)} className="text-sm text-tinta-suave underline">

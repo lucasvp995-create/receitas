@@ -19,6 +19,7 @@ import {
 } from "@/lib/livro";
 import { escalarLinha } from "@/lib/porcoes";
 import { reduzirFoto } from "@/lib/fotos";
+import { TelaCarregando } from "@/components/Carregando";
 import { createClient } from "@/lib/supabase/client";
 
 type Props = {
@@ -158,6 +159,19 @@ export function FormularioReceita({ membroId, receita, rascunho, secaoInicial, a
 
   return (
     <form ref={formulario} onSubmit={enviar} className="space-y-6">
+      {salvando && (
+        <TelaCarregando
+          titulo={receita ? "Salvando…" : "Guardando no livro…"}
+          frases={[
+            ...(receita ? [] : ["Conferindo se ela já está no livro"]),
+            ...(foto ? ["Enviando a foto"] : []),
+            "Colando na página",
+          ]}
+          ficar={Boolean(foto)}
+          textoFicar="Se sair agora, a foto não chega e a receita pode não ser guardada."
+          sair={{ titulo: "Ainda estou guardando", texto: "Se sair agora, a receita pode não ser guardada." }}
+        />
+      )}
       <div>
         <label htmlFor="titulo" className={rotulo}>Nome da receita</label>
         <input id="titulo" name="titulo" required defaultValue={inicial?.titulo} placeholder="Ex.: Carbonara do vô" className="campo text-lg font-semibold" />

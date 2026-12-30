@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCarregando } from "@/components/Carregando";
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -89,6 +90,14 @@ export function FormularioPerfil({ membro, fotoGoogle }: { membro: Membro; fotoG
             );
           })}
         </div>
+        {enviando && (
+          <TelaCarregando
+            titulo="Enviando sua foto…"
+            ficar
+            textoFicar="Se sair agora, a foto não chega."
+            sair={{ titulo: "Ainda estou enviando", texto: "Se sair agora, a foto não chega." }}
+          />
+        )}
         <p className="mt-5 mb-3 text-sm text-tinta-suave">Ou uma foto:</p>
         <div className="flex flex-wrap gap-3">
           {fotoGoogle && (
