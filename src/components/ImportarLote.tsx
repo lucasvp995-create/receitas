@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { FiqueNestaTela, LivroPequeno, useSegurarSaida } from "@/components/Carregando";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { conferirParecidas, guardarReceitaDoDocumento } from "@/lib/acoes";
@@ -118,6 +119,10 @@ export function ImportarLote({
   const comFoto = itens.filter((item) => item.fotos.length).length;
   const prontas = itens.filter((item) => item.estado === "pronta");
   const comErro = itens.filter((item) => item.estado === "erro");
+  const dialogoSair = useSegurarSaida(rodando, {
+    titulo: "Ainda estou guardando",
+    texto: "Se sair agora, a importação para no meio. As receitas que já estão no livro ficam.",
+  });
   const terminou = !rodando && prontas.length > 0 && prontas.length + comErro.length >= marcadas.length;
   const faltam = marcadas.filter((item) => item.estado !== "pronta").length;
 
@@ -188,11 +193,26 @@ export function ImportarLote({
         })}
       </ul>
 
+      {dialogoSair}
       <div className="sticky bottom-0 mt-5 border-t border-borda bg-papel/95 py-4 backdrop-blur">
         {rodando ? (
-          <p className="font-semibold" aria-live="polite">
-            Guardando… {prontas.length} de {marcadas.length}. Deixe esta tela aberta até terminar.
-          </p>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <LivroPequeno />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold" aria-live="polite">
+                  Guardando… {prontas.length} de {marcadas.length}
+                </p>
+                <div className="mt-1.5 h-2 overflow-hidden rounded bg-papel-escuro">
+                  <div
+                    className="h-full rounded bg-dourado transition-[width] duration-500"
+                    style={{ width: `${Math.max(6, (prontas.length / Math.max(1, marcadas.length)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+            <FiqueNestaTela texto="Se sair ou trocar de app, a importação para no meio. As que já estão no livro ficam." />
+          </div>
         ) : terminou && faltam === 0 ? (
           <Link href="/" className="inline-block rounded-full argila-botao bg-capa px-6 py-3 font-semibold text-papel hover:bg-capa-escura">
             Ver o livro

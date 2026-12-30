@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { FaixaCarregando } from "@/components/Carregando";
 import { buscarCapasQueFaltam } from "@/lib/acoes";
 
 // Para as receitas salvas sem foto: a foto do link de origem ou uma foto ilustrativa do prato.
@@ -9,6 +10,7 @@ export function BuscarCapas({ semFoto: comLink }: { semFoto: number }) {
   const router = useRouter();
   const [buscando, iniciar] = useTransition();
   const [aviso, setAviso] = useState<string | null>(null);
+  const [vistas, setVistas] = useState(0);
   // Depois de uma busca, as que sobraram (links sem foto) não pedem de novo.
   const sobraram = useSyncExternalStore(
     () => () => {},
@@ -19,6 +21,7 @@ export function BuscarCapas({ semFoto: comLink }: { semFoto: number }) {
 
   function buscar() {
     setAviso(null);
+    setVistas(0);
     iniciar(async () => {
       const tentadas: string[] = [];
       let achadas = 0;
@@ -29,6 +32,7 @@ export function BuscarCapas({ semFoto: comLink }: { semFoto: number }) {
           tentadas.push(...resultado.tentadas);
           achadas += resultado.achadas;
           bloqueadas += resultado.bloqueadas;
+          setVistas(tentadas.length);
           setAviso(`Buscando… ${achadas} ${achadas === 1 ? "foto encontrada" : "fotos encontradas"}`);
           if (!resultado.restam) break;
         }
@@ -66,6 +70,14 @@ export function BuscarCapas({ semFoto: comLink }: { semFoto: number }) {
   if (escondido && !aviso) return null;
 
   return (
+    <>
+    {buscando && (
+      <FaixaCarregando
+        texto={`Buscando fotos… ${Math.min(vistas, comLink)} de ${comLink}`}
+        feito={vistas}
+        total={comLink}
+      />
+    )}
     <div className="argila flex flex-wrap items-center justify-between gap-3 rounded-[1.5rem] p-4">
       <p className="text-sm">
         <span className="font-semibold">
@@ -82,5 +94,6 @@ export function BuscarCapas({ semFoto: comLink }: { semFoto: number }) {
         {buscando ? "Buscando…" : "Buscar fotos"}
       </button>
     </div>
+    </>
   );
 }

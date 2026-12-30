@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, useTransition } from "react";
+import { TelaCarregando } from "@/components/Carregando";
 import { FormularioReceita } from "@/components/FormularioReceita";
 import { ImportarLote } from "@/components/ImportarLote";
 import { separarReceitas, type ReceitaDoDocumento } from "@/lib/documentoGrande";
@@ -20,6 +21,14 @@ const MODOS = {
 type Modo = keyof typeof MODOS;
 
 const MAXIMO_FOTOS = 4;
+
+// O que vai aparecendo embaixo do "Lendo a receita…", passo a passo.
+const FRASES: Record<Modo, string[]> = {
+  link: ["Abrindo o link", "Procurando a receita na página ou no vídeo", "Anotando os ingredientes", "Escrevendo o modo de preparo", "Quase lá, passando a limpo"],
+  fotos: ["Olhando as fotos", "Decifrando a letra", "Anotando os ingredientes", "Escrevendo o modo de preparo", "Quase lá, passando a limpo"],
+  documento: ["Abrindo o documento", "Separando as fotos", "Anotando os ingredientes", "Escrevendo o modo de preparo", "Quase lá, passando a limpo"],
+  texto: ["Lendo o texto", "Anotando os ingredientes", "Escrevendo o modo de preparo", "Quase lá, passando a limpo"],
+};
 
 export function Importador({ membroId }: { membroId: string }) {
   const [modo, setModo] = useState<Modo>("link");
@@ -144,6 +153,7 @@ export function Importador({ membroId }: { membroId: string }) {
 
   return (
     <form onSubmit={ler}>
+      {lendo && <TelaCarregando titulo="Lendo a receita…" frases={FRASES[modo]} ficar />}
       <h1 className="caixa text-2xl text-salgado">Importar receita</h1>
       <p className="mt-2 text-tinta-suave">
         Traga uma receita de um site, de um vídeo, de uma foto ou de um documento. A IA escreve em português, no jeito do livro, e você
@@ -285,11 +295,6 @@ export function Importador({ membroId }: { membroId: string }) {
         >
           {lendo ? "Lendo a receita…" : "Ler receita"}
         </button>
-        {lendo && (
-          <span className="text-sm text-tinta-suave" aria-live="polite">
-            Leva uns 20 a 40 segundos. Pode deixar a tela aberta.
-          </span>
-        )}
       </div>
     </form>
   );
