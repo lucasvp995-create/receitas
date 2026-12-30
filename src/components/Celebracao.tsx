@@ -17,11 +17,11 @@ const EXTRAS: ReactNode[] = [
   <path key="gota" d="M32 10c8 14 16 22 16 32a16 16 0 0 1-32 0c0-10 8-18 16-32z" fill="#d7a852" />,
   <path key="estrela" d="m32 6 6 18 20 2-15 12 5 20-16-11-16 11 5-20L6 26l20-2z" fill="#f2d48c" />,
 ];
-const DESENHOS: ReactNode[] = [...Object.values(ILUSTRACOES).map((i) => i.desenho), ...EXTRAS];
-const CONFETES = ["#d7a852", "#cc6455", "#974b5b", "#4d8278", "#fbf6ec"];
+export const DESENHOS: ReactNode[] = [...Object.values(ILUSTRACOES).map((i) => i.desenho), ...EXTRAS];
+export const CONFETES = ["#d7a852", "#cc6455", "#974b5b", "#4d8278", "#fbf6ec"];
 
 // Aleatório, mas sempre igual para o mesmo número: nada de Math.random na renderização.
-function sorte(n: number) {
+export function sorte(n: number) {
   const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return x - Math.floor(x);
 }
@@ -51,7 +51,7 @@ function pecas(rodada: number): Peca[] {
   });
 }
 
-function useContagem(alvo: number, atraso: number) {
+export function useContagem(alvo: number, atraso: number) {
   const [valor, setValor] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

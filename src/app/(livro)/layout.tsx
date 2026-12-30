@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
-import { getMembro } from "@/lib/dados";
+import { getMembro, marcoDaFamilia } from "@/lib/dados";
+import { FestaDaFamilia } from "@/components/FestaDaFamilia";
 import { sair } from "@/lib/acoes";
 import { ConviteInstalar } from "@/components/ConviteInstalar";
 import { BotaoVoltar } from "@/components/BotaoVoltar";
 
 export default async function LivroLayout({ children }: LayoutProps<"/">) {
   const membro = await getMembro();
+  const marco = await marcoDaFamilia();
 
   return (
     <>
@@ -73,6 +75,7 @@ export default async function LivroLayout({ children }: LayoutProps<"/">) {
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-6 print:max-w-none print:p-0">
         <ConviteInstalar />
+        {marco && <FestaDaFamilia dados={marco} recente={marco.recente} />}
         {children}
       </main>
     </>
