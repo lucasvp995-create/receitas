@@ -220,3 +220,56 @@ export async function contarMinhasReceitas(autorId: string) {
   ]);
   return { minhas: minhas.count ?? 0, livro: todas.count ?? 0 };
 }
+
+// Marcos do livro da família: 50, 100, 150... até 300, depois de 100 em 100, e de 250 em 250 após 1000.
+export function marcoAlcancado(total: number) {
+  if (total < 50) return 0;
+  if (total < 300) return Math.floor(total / 50) * 50;
+  if (total < 1000) return Math.floor(total / 100) * 100;
+  return Math.floor(total / 250) * 250;
+}
+export function proximoMarco(marco: number) {
+  return marco < 300 ? marco + 50 : marco < 1000 ? marco + 100 : marco + 250;
+}
+
+export type Marco = {
+  marco: number;
+  total: number;
+  proximo: number;
+  // A receita que fez o livro chegar ao marco (a 100ª, por exemplo) e quem pôs.
+  daVez: { id: string; titulo: string; autor: Pessoa | null } | null;
+  familia: (Pessoa & { id: string; receitas: number })[];
+};
+
+// A festa da família só aparece se o marco foi batido nos últimos 30 dias:
+// um celular novo não comemora de novo os 100 de meses atrás.
+const DIAS_DA_FESTA = 30;
+
+// Volta o marco mesmo se antigo (recente: false), para o ?festa=1 poder mostrar de novo.
+export const marcoDaFamilia = cache(async (): Promise<(Marco & { recente: boolean }) | null> => {
+  const supabase = await createClient();
+  const [{ data: receitas }, { data: perfis }] = await Promise.all([
+    supabase.from("receitas").select("id, titulo, autor_id, criado_em").order("criado_em").order("id"),
+    supabase.from("perfis").select("id, nome, avatar_url").order("criado_em"),
+  ]);
+  const lista = receitas ?? [];
+  const marco = marcoAlcancado(lista.length);
+  if (!marco) return null;
+
+  const daVez = lista[marco - 1];
+  const recente = Date.now() - new Date(daVez.criado_em).getTime() < DIAS_DA_FESTA * 86_400_000;
+
+  const porAutor = new Map<string, number>();
+  for (const r of lista) porAutor.set(r.autor_id, (porAutor.get(r.autor_id) ?? 0) + 1);
+  const familia = (perfis ?? []).map((p) => ({ ...p, receitas: porAutor.get(p.id) ?? 0 }));
+  const autor = familia.find((p) => p.id === daVez.autor_id);
+
+  return {
+    marco,
+    recente,
+    total: lista.length,
+    proximo: proximoMarco(marco),
+    daVez: { id: daVez.id, titulo: daVez.titulo, autor: autor ? { nome: autor.nome, avatar_url: autor.avatar_url } : null },
+    familia,
+  };
+});
